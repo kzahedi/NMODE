@@ -76,4 +76,9 @@ final class Words {
       default -> message == null || message.isBlank() ? "Unexpected problem: " + e.getClass().getSimpleName() : message;
     };
   }
+
+  /** The name of a learning rule for people. The files keep the spelling of the original ISEE. */
+  static String rule(String name) {
+    return name.equals("__Emtpy") ? "Empty" : name;
+  }
 }

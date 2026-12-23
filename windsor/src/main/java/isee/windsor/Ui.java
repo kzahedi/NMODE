@@ -32,6 +32,7 @@ final class Ui {
 
   static Button button(String text, String style, Runnable action) {
     var button = new Button(text);
+    button.setMnemonicParsing(false);
     button.getStyleClass().add(style);
     button.setMinWidth(Region.USE_PREF_SIZE);
     button.setOnAction(e -> action.run());
@@ -131,6 +132,7 @@ final class Ui {
     box.setMaxWidth(Region.USE_PREF_SIZE);
     for (T option : options) {
       var button = new ToggleButton(name.apply(option));
+      button.setMnemonicParsing(false); // Names may begin with an underscore.
       button.setMinWidth(Region.USE_PREF_SIZE);
       button.setToggleGroup(group);
       button.setSelected(option.equals(value.getValue()));

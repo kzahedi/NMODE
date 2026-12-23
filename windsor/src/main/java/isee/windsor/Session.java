@@ -222,9 +222,9 @@ final class Session implements AutoCloseable {
           starting.set(false);
           RunItem next = RunItem.of(run);
           use(next, run);
+          run.start(until, with);
           items.add(next);
           select(next);
-          run.start(until, with);
         },
         problem -> {
           starting.set(false);

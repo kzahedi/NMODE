@@ -196,6 +196,9 @@ final class NetworkView extends Drawing {
     for (int i = 0; i < genome.neurons().size(); i++) {
       neuron(g, i);
     }
+    for (int i = 0; i < genome.neurons().size(); i++) {
+      name(g, i);
+    }
   }
 
   private void neuron(GraphicsContext g, int i) {
@@ -212,23 +215,34 @@ final class NetworkView extends Drawing {
     g.setStroke(theme.now().ink());
     g.setLineWidth(r < 8 ? 1 : 1.4);
     g.strokeOval(x - r, y - r, 2 * r, 2 * r);
+  }
+
+  /** Separate, because a name must be above all neurons. */
+  private void name(GraphicsContext g, int i) {
     if (small || i >= names.length) {
       return;
     }
+    double x = places.x()[i];
+    double y = places.y()[i];
+    double r = places.radius()[i];
+    var part = new Part(true, i);
+    boolean marked = part.equals(chosen) || part.equals(hover);
     NeuronType type = genome.neurons().get(i).type();
     if (type == NeuronType.INPUT && r > 5) {
       text(g, names[i], x - r - 9, y, TextAlignment.RIGHT, theme.now().ink(), 14);
     } else if (type != NeuronType.HIDDEN && type != NeuronType.INPUT && r > 5) {
       text(g, names[i], x + r + 9, y, TextAlignment.LEFT, theme.now().ink(), 14);
-    } else if (type == NeuronType.HIDDEN && (r > 14 || marked)) {
+    } else if (type == NeuronType.HIDDEN && (places.roomForNames() || marked)) {
+      double below = y + r + 12;
+      double at = below + 9 < getHeight() ? below : y - r - 12;
       // An outline in the colour behind it keeps the name readable on top of synapses.
       g.setStroke(theme.now().panel());
       g.setLineWidth(5);
       g.setFont(Theme.font(13));
       g.setTextAlign(TextAlignment.CENTER);
       g.setTextBaseline(VPos.CENTER);
-      g.strokeText(names[i], x, y + r + 12);
-      text(g, names[i], x, y + r + 12, TextAlignment.CENTER, theme.now().ink(), 13);
+      g.strokeText(names[i], x, at);
+      text(g, names[i], x, at, TextAlignment.CENTER, theme.now().ink(), 13);
     }
   }
 }

@@ -48,4 +48,10 @@ class WordsTest {
     assertEquals("No space left on device", Words.problem(new IOException("No space left on device")));
     assertEquals("Unexpected problem: NullPointerException", Words.problem(new NullPointerException()));
   }
+
+  @Test
+  void oldSpellingOfTheEmptyRuleIsNotShown() {
+    assertEquals("Empty", Words.rule(new isee.cholsey.EmptyRule().name()));
+    assertEquals("Hebb", Words.rule("Hebb"));
+  }
 }

@@ -7,7 +7,9 @@ import isee.cholsey.NeuronType;
  * Where the neurons of a network stand: inputs left, outputs and read buffers right, hidden ones between. More hidden
  * neurons stand in more columns and get smaller.
  */
-record NetworkLayout(double[] x, double[] y, double[] radius) {
+record NetworkLayout(double[] x, double[] y, double[] radius, boolean roomForNames) {
+  private static final double NAME = 18;
+
   static NetworkLayout of(Genome genome, double w, double h, double left, double right, double pad, double largest) {
     int size = genome.neurons().size();
     int inputs = genome.count(NeuronType.INPUT);
@@ -53,6 +55,8 @@ record NetworkLayout(double[] x, double[] y, double[] radius) {
         }
       }
     }
-    return new NetworkLayout(x, y, radius);
+    // Two columns, so the next name below is two neurons further.
+    boolean room = columns == 2 && 2 * height / Math.max(2, hidden) >= 2 * hiddenRadius + NAME;
+    return new NetworkLayout(x, y, radius, room);
   }
 }

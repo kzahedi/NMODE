@@ -185,6 +185,7 @@ public final class Windsor extends Application {
                 list.getChildren().add(Ui.label(group, "group"));
                 for (RunItem item : items) {
                   var button = new ToggleButton();
+                  button.setMnemonicParsing(false);
                   button.setMaxWidth(Double.MAX_VALUE);
                   button.setOnAction(
                       e -> {

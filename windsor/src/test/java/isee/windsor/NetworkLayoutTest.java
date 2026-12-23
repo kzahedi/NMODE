@@ -1,6 +1,7 @@
 package isee.windsor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import isee.cholsey.Genome;
@@ -39,6 +40,14 @@ class NetworkLayoutTest {
         assertTrue(distance >= r + places.radius()[j] - 1e-9, i + " and " + j + ": " + distance);
       }
     }
+  }
+
+  @Test
+  void onlyFewHiddenNeuronsHaveRoomForNames() {
+    assertTrue(NetworkLayout.of(network(4, 1, 4, 0), 400, 380, 80, 60, 20, 17).roomForNames());
+    assertTrue(NetworkLayout.of(network(4, 1, 10, 0), 400, 380, 80, 60, 20, 17).roomForNames());
+    assertFalse(NetworkLayout.of(network(4, 1, 10, 0), 400, 200, 80, 60, 20, 17).roomForNames());
+    assertFalse(NetworkLayout.of(network(4, 1, 29, 0), 400, 380, 80, 60, 20, 17).roomForNames());
   }
 
   @Test

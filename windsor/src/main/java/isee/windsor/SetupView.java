@@ -81,7 +81,7 @@ final class SetupView extends BorderPane {
                 Ui.choice(transfer, t -> t == Transfer.TANH ? "tanh" : "Sigmoid", List.of(Transfer.values()))),
             chosen("Synapses", "Dynamic ones get their weight from both neurons, and a learning rule can change it",
                 Ui.choice(synapses, s -> Words.label(s.name()), List.of(SynapseMode.values()))),
-            chosen("Learning rule", "Works only with dynamic synapses", Ui.choice(rule, r -> r, ruleNames)),
+            chosen("Learning rule", "Works only with dynamic synapses", Ui.choice(rule, Words::rule, ruleNames)),
             new FormView(List.of(run.field("firstNetwork"))),
             Ui.label("Run", "heading"),
             place,
