@@ -111,6 +111,38 @@ class RunControllerTest {
   }
 
   @Test
+  void followsARunThatAnotherProgramEvolves() throws Exception {
+    try (RunController run = create("run")) {
+      runTo(run, 2);
+      try (RunController watching = open("run")) {
+        var news = new java.util.concurrent.atomic.AtomicInteger();
+        watching.onChange(news::incrementAndGet);
+        runTo(run, 5);
+        watching.look();
+        assertTrue(watching.elsewhere());
+        assertEquals(1, news.get());
+        assertEquals(run.latest(), watching.latest());
+        assertEquals(run.history().slices(), watching.history().slices());
+        watching.look();
+        assertEquals(1, news.get(), "nothing new");
+
+        watching.start(9, 1);
+        until("the run in use is refused", () -> watching.state() == State.FAILED);
+        watching.look();
+        assertEquals(State.STOPPED, watching.state(), "in use is no problem");
+        runTo(run, 6); // The look must not take the lock away.
+        run.stop(); // Gives the lock back.
+        until("it stops", () -> run.state() == State.STOPPED);
+        watching.look();
+        assertFalse(watching.elsewhere());
+        assertEquals(6, watching.history().generations());
+        runTo(watching, 9);
+      }
+    }
+    assertSameFiles(expected(lab.config(Map.of()), 9), temp.resolve("run"));
+  }
+
+  @Test
   void pausesAfterThePresentGeneration() throws Exception {
     lab.slow = 1;
     try (RunController run = create("run")) {

@@ -3,13 +3,17 @@ package isee.windsor;
 import isee.cholsey.Genome;
 import isee.donnington.Tasks;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -27,6 +31,7 @@ import javafx.stage.DirectoryChooser;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import javax.imageio.ImageIO;
 
 /**
  * The window of ISEE.
@@ -34,6 +39,7 @@ import javafx.util.Duration;
  * <ul>
  *   <li>{@code --runs=<folder>}: where new runs are written, normally ISEE in the home folder
  *   <li>{@code --threads=<n>}: for the evolution, normally one less than there are cores
+ *   <li>{@code --control=<file>}: does what another program writes into this file, see {@link Remote}
  *   <li>{@code --pictures=<folder>}: writes pictures of a short real evolution and ends, without a visible window
  * </ul>
  */
@@ -95,6 +101,31 @@ public final class Windsor extends Application {
     }
     stage.show();
     session.findRuns();
+    every(2, session::look);
+    if (options.get("control") != null) {
+      try {
+        every(0.3, new Remote(Path.of(options.get("control")), session, file -> picture(scene, file))::look);
+      } catch (IOException e) {
+        session.say(Words.problem(e));
+      }
+    }
+  }
+
+  private static void every(double seconds, Runnable action) {
+    var clock = new Timeline(new KeyFrame(Duration.seconds(seconds), e -> action.run()));
+    clock.setCycleCount(Animation.INDEFINITE);
+    clock.play();
+  }
+
+  private void picture(Scene scene, Path file) {
+    var picture = Pictures.copy(scene.snapshot(null));
+    session.save(
+        file,
+        to -> {
+          if (!ImageIO.write(picture, "png", to.toFile())) {
+            throw new IOException("no PNG");
+          }
+        });
   }
 
   private static int threads(String wanted) {
@@ -171,7 +202,7 @@ public final class Windsor extends Application {
             buttons.forEach(
                 (item, button) -> {
                   button.setSelected(session.item.get() == item && !session.setup.get());
-                  boolean running = item.run != null && item.run.state().busy();
+                  boolean running = item.run != null && (item.run.state().busy() || item.run.elsewhere());
                   boolean failed = item.run != null && item.run.state() == RunController.State.FAILED;
                   button.setText(
                       item.name + (running ? ", running" : failed ? ", problem" : ", generation " + item.generation()));

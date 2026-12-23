@@ -10,7 +10,9 @@ import isee.wallingford.RunConfig;
 import isee.wallingford.RunFolder;
 import isee.wallingford.RunFolder.Entry;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -57,6 +59,10 @@ final class RunController implements AutoCloseable {
   /** The worker while it makes a generation. It must not be interrupted while it writes files. */
   private Thread evaluating;
   private boolean closed;
+
+  /** The age of the checkpoint at the last {@link #look}. Guarded by the folder. */
+  private FileTime seen;
+  private volatile boolean elsewhere;
 
   private RunController(RunFolder folder, RunConfig config, Evolution ready) {
     this.folder = folder;
@@ -106,6 +112,45 @@ final class RunController implements AutoCloseable {
     } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
       throw new IOException(path().resolve("individuals.csv") + " is damaged: " + e.getMessage(), e);
     }
+  }
+
+  /**
+   * Shows what another program has added to the run since the last look. Does nothing while the run is used here. Has to
+   * read files, so not for the thread of the window.
+   */
+  void look() {
+    synchronized (folder) {
+      synchronized (this) {
+        if (worker != null || ready != null || closed) {
+          return;
+        }
+      }
+      boolean used = folder.inUse();
+      synchronized (this) {
+        if (used && state == State.FAILED) {
+          state = State.STOPPED; // The reason was the other program, and that is shown now.
+          problem = "";
+        }
+      }
+      boolean changed = used != elsewhere;
+      elsewhere = used;
+      try {
+        FileTime now = Files.getLastModifiedTime(path().resolve("checkpoint.json")); // Written last.
+        if (!now.equals(seen)) {
+          int before = history.generations();
+          readNew();
+          config = folder.config();
+          seen = now;
+          changed |= history.generations() != before;
+        }
+      } catch (IOException e) {
+        // No generation yet, or it is just being written. The next look comes soon.
+      }
+      if (!changed) {
+        return;
+      }
+    }
+    listener.run();
   }
 
   private void show(List<Entry> everyone) {
@@ -273,6 +318,11 @@ final class RunController implements AutoCloseable {
       evaluating = Thread.currentThread();
       return true;
     }
+  }
+
+  /** Whether another program evolves this run, as of the last {@link #look}. */
+  boolean elsewhere() {
+    return elsewhere;
   }
 
   synchronized State state() {

@@ -17,6 +17,9 @@ final class NetworkView extends Drawing {
   record Part(boolean neuron, int index) {}
 
   private final boolean small;
+  /** Names closer together than this cannot be read. Then only the one under the mouse is shown. */
+  private static final double NAMED = 14;
+
   private final Consumer<Part> onChoose;
   private Genome genome;
   private String[] names = {};
@@ -26,6 +29,8 @@ final class NetworkView extends Drawing {
   private Part chosen;
   private Part hover;
   private NetworkLayout places;
+  private boolean inputsNamed;
+  private boolean outputsNamed;
 
   /** @param onChoose gets the part that was clicked, or null for a picture that cannot be clicked */
   NetworkView(Theme theme, double width, double height, boolean small, Consumer<Part> onChoose) {
@@ -79,12 +84,16 @@ final class NetworkView extends Drawing {
   private void place(double w, double h) {
     double before = 16;
     double after = 16;
+    int inputs = genome.count(NeuronType.INPUT);
+    int hidden = genome.count(NeuronType.HIDDEN);
+    inputsNamed = h - 40 >= NAMED * inputs;
+    outputsNamed = h - 40 >= NAMED * (genome.neurons().size() - inputs - hidden);
     if (!small) {
       for (int i = 0; i < names.length; i++) {
         double wide = width(names[i], 14) + 44;
         switch (genome.neurons().get(i).type()) {
-          case INPUT -> before = Math.max(before, wide);
-          case OUTPUT, READ_BUFFER -> after = Math.max(after, wide);
+          case INPUT -> before = inputsNamed ? Math.max(before, wide) : before;
+          case OUTPUT, READ_BUFFER -> after = outputsNamed ? Math.max(after, wide) : after;
           case HIDDEN -> {}
         }
       }
@@ -242,21 +251,29 @@ final class NetworkView extends Drawing {
     var part = new Part(true, i);
     boolean marked = part.equals(chosen) || part.equals(hover);
     NeuronType type = genome.neurons().get(i).type();
-    if (type == NeuronType.INPUT && r > 5) {
+    boolean end = type != NeuronType.HIDDEN;
+    if (end && marked && !(type == NeuronType.INPUT ? inputsNamed : outputsNamed)) {
+      boolean left = type == NeuronType.INPUT;
+      outlined(g, names[i], x + (left ? r + 9 : -r - 9), y, left ? TextAlignment.LEFT : TextAlignment.RIGHT);
+    } else if (type == NeuronType.INPUT && inputsNamed) {
       text(g, names[i], x - r - 9, y, TextAlignment.RIGHT, theme.now().ink(), 14);
-    } else if (type != NeuronType.HIDDEN && type != NeuronType.INPUT && r > 5) {
+    } else if (type != NeuronType.HIDDEN && type != NeuronType.INPUT && outputsNamed) {
       text(g, names[i], x + r + 9, y, TextAlignment.LEFT, theme.now().ink(), 14);
     } else if (type == NeuronType.HIDDEN && (places.roomForNames() || marked)) {
       double below = y + r + 12;
       double at = below + 9 < getHeight() ? below : y - r - 12;
-      // An outline in the colour behind it keeps the name readable on top of synapses.
-      g.setStroke(theme.now().panel());
-      g.setLineWidth(5);
-      g.setFont(Theme.font(13));
-      g.setTextAlign(TextAlignment.CENTER);
-      g.setTextBaseline(VPos.CENTER);
-      g.strokeText(names[i], x, at);
-      text(g, names[i], x, at, TextAlignment.CENTER, theme.now().ink(), 13);
+      outlined(g, names[i], x, at, TextAlignment.CENTER);
     }
+  }
+
+  /** An outline in the colour behind it keeps the name readable on top of synapses. */
+  private void outlined(GraphicsContext g, String name, double x, double y, TextAlignment align) {
+    g.setStroke(theme.now().panel());
+    g.setLineWidth(5);
+    g.setFont(Theme.font(13));
+    g.setTextAlign(align);
+    g.setTextBaseline(VPos.CENTER);
+    g.strokeText(name, x, y);
+    text(g, name, x, y, align, theme.now().ink(), 13);
   }
 }

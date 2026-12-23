@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -108,6 +109,7 @@ final class Session implements AutoCloseable {
   private Pick shown;
   /** Whether Run keeps its network from a file until someone selects an individual. */
   private boolean pinned;
+  private boolean looking;
 
   /**
    * @param folder where new runs are made
@@ -156,6 +158,22 @@ final class Session implements AutoCloseable {
           }
         },
         this::say);
+  }
+
+  /** Shows what other programs have added to the open runs. Call it now and then. */
+  void look() {
+    if (looking) {
+      return; // Long runs take a while to read.
+    }
+    List<RunController> open = items.stream().map(i -> i.run).filter(Objects::nonNull).toList();
+    looking = true;
+    away(
+        () -> {
+          open.forEach(RunController::look);
+          return true;
+        },
+        done -> looking = false,
+        problem -> looking = false);
   }
 
   private RunItem known(Path path) {

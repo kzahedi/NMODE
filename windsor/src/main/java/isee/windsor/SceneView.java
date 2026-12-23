@@ -125,10 +125,46 @@ final class SceneView extends Drawing {
     }
   }
 
+  /** A robot with many sensors and motors: smaller bars side by side, without numbers. */
+  private void columns(GraphicsContext g, double w, double h) {
+    int sensors = frame.sensors().length;
+    int all = sensors + frame.motors().length;
+    int high = Math.max(1, (int) ((h - 60) / 17));
+    int columns = (all + high - 1) / high;
+    int rows = (all + columns - 1) / columns;
+    double each = (h - 60) / rows;
+    double wide = w / columns;
+    for (int i = 0; i < all; i++) {
+      boolean sensor = i < sensors;
+      var channel = sensor ? frame.spec().sensors().get(i) : frame.spec().motors().get(i - sensors);
+      double value = sensor ? frame.sensors()[i] : frame.motors()[i - sensors];
+      double x = 2 + i / rows * wide;
+      double y = 60 + (i % rows + 0.5) * each;
+      double half = Math.max(12, wide * 0.14);
+      double middle = x + wide - 14 - half;
+      double unit = Math.clamp(channel.toUnit(value), -1, 1);
+      line(g, middle - half, y, middle + half, y, theme.now().line(), 1);
+      line(g, middle, y - each * 0.35, middle, y + each * 0.35, theme.now().faint(), 1);
+      g.setFill(sensor ? theme.now().soft() : theme.signed(unit));
+      g.fillRect(middle + Math.min(0, unit) * half, y - each * 0.22, Math.abs(unit) * half, each * 0.44);
+      String name = NeuronNames.channel(channel);
+      double room = middle - half - 8 - x;
+      // The end of a name says which leg it is, so the beginning goes.
+      while (width(name, 12) > room && name.length() > 4) {
+        name = "…" + name.substring(name.startsWith("…") ? 2 : 1).strip();
+      }
+      text(g, name, x, y, TextAlignment.LEFT, theme.now().ink(), 12);
+    }
+  }
+
   private void bars(GraphicsContext g, double w, double h) {
     int sensors = frame.sensors().length;
     int rows = sensors + frame.motors().length;
     double each = Math.min(40, (h - 60) / rows);
+    if (each < 18) {
+      columns(g, w, h);
+      return;
+    }
     for (int i = 0; i < rows; i++) {
       boolean sensor = i < sensors;
       var channel = sensor ? frame.spec().sensors().get(i) : frame.spec().motors().get(i - sensors);

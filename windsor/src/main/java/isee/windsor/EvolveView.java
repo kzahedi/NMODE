@@ -183,8 +183,8 @@ final class EvolveView extends BorderPane {
           case STOPPED, PAUSED, STOPPING, FAILED -> run.history().generations() == 0 ? "Start" : "Continue";
         });
     boolean waiting = state == RunController.State.PAUSING || state == RunController.State.STOPPING;
-    main.setDisable(waiting || until.problems().get() > 0);
-    one.setDisable(state.busy());
+    main.setDisable(waiting || run.elsewhere() || until.problems().get() > 0);
+    one.setDisable(state.busy() || run.elsewhere());
     stop.setDisable(
         state == RunController.State.STOPPED || state == RunController.State.FAILED
             || state == RunController.State.STOPPING);
@@ -209,7 +209,8 @@ final class EvolveView extends BorderPane {
     return switch (state) {
       case PAUSING -> text + ". Pauses after this generation";
       case STOPPING -> text + ". Stopping";
-      case STOPPED, RUNNING, PAUSED, FAILED -> text.toString();
+      case STOPPED, RUNNING, PAUSED, FAILED ->
+          run.elsewhere() ? text + ". Another program evolves it, shown live" : text.toString();
     };
   }
 

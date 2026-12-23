@@ -143,6 +143,20 @@ public final class RunFolder implements AutoCloseable {
     lock = channel;
   }
 
+  /** Whether another program evolves this run at the moment. Only for a folder that is not evolved here. */
+  public boolean inUse() {
+    if (lock != null) {
+      return false;
+    }
+    try (FileChannel channel = FileChannel.open(folder.resolve("lock"), StandardOpenOption.WRITE)) {
+      return channel.tryLock() == null; // Closing the channel gives the lock back.
+    } catch (OverlappingFileLockException e) {
+      return true;
+    } catch (IOException e) {
+      return false; // Never evolved, or a drive without locks.
+    }
+  }
+
   /** Lets other programs go on with this run. Reading and {@link #resume} are still possible. */
   @Override
   public void close() throws IOException {
