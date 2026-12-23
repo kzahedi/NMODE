@@ -280,8 +280,8 @@ public final class SegmentedPole implements Environment {
   }
 
   /**
-   * Replaces {@code right} by the solution of matrix * solution = right. The matrix is symmetric, so only its upper half
-   * is used, and positive definite, so elimination needs no search for pivots.
+   * Replaces {@code right} by the solution of matrix * solution = right. The matrix is symmetric, so only its upper
+   * half is used, and positive definite, so elimination needs no search for pivots.
    */
   private void solve() {
     int n = right.length;

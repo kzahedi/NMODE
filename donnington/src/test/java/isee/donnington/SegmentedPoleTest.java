@@ -150,7 +150,7 @@ class SegmentedPoleTest {
     assertArrayEquals(FreeBodies.move(start, 2, 1, 20_000), state(pole), 2e-4);
   }
 
-  /** With the cart free to move, the hanging pole swings with w^2 = g / (l * (4/3 - m / (M + m))), l half the length. */
+  /** With a cart that can move, the hanging pole swings with w^2 = g / (l * (4/3 - m / (M + m))), l half its length. */
   @Test
   void hangingPoleHasTheRightFrequency() {
     var pole = frictionless(1);

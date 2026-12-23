@@ -16,7 +16,10 @@ public final class Tasks {
               "old-pole",
               "The pole demo of the original ISEE with its mistakes, for comparison only",
               OldPole.PARAMETERS,
-              OldPole::new));
+              OldPole::new),
+          new BuiltIn(
+              "parity", "Say whether an odd number of inputs is on", Parity.PARAMETERS, Parity::new),
+          new BuiltIn("yars", "A robot in the simulator YARS", Yars.PARAMETERS, Yars::new));
 
   private Tasks() {}
 

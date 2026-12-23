@@ -30,8 +30,8 @@ final class Balancer {
         }
       }
     }
-    // Cost per step: state^2 + 0.01 * force^2. Repeating the Riccati equation finds the cost of all future steps. This is
-    // its form with the closed loop (a - b * gains), because the shorter one is ruined by rounding errors.
+    // Cost per step: state^2 + 0.01 * force^2. Repeating the Riccati equation finds the cost of all future steps. This
+    // is its form with the closed loop (a - b * gains), because the shorter one is ruined by rounding errors.
     double forceWeight = 0.01;
     var cost = new double[size][size];
     double[] gains = new double[size];
