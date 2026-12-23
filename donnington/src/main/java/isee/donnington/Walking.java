@@ -42,6 +42,7 @@ final class Walking {
    * @param alternate whether neighbouring legs should alternate. The feet are then in pairs, left and right, from front to
    *     back
    * @param height position of the body above the ground in m, which should be steady, or -1
+   * @param rhythm whether the height should rise and fall evenly, see {@link Rhythm}
    * @param tilts angles of the body in degrees, which should stay the same
    * @param cruise speed in m/s from which on more does not count; 0 for no limit
    * @param bounce a foot counts as on the ground for this many more steps after it has left it, so a foot that bounces does
@@ -51,12 +52,15 @@ final class Walking {
    * @param patience the trial ends after this many steps without progress; 0 for never
    */
   record Settings(
-      int forward, int sideways, double drift, int[] feet, int[] joints, boolean alternate, int height, int[] tilts,
+      int forward, int sideways, double drift, int[] feet, int[] joints, boolean alternate, int height, boolean rhythm, int[] tilts,
       double cruise, int bounce, double stride, double naturalness, int patience) {
 
     Settings {
       if (alternate && (feet.length < 2 || feet.length % 2 != 0)) {
         throw new IllegalArgumentException("alternate: the feet must be in pairs, left and right");
+      }
+      if (rhythm && height < 0) {
+        throw new IllegalArgumentException("rhythm: needs the height of the body");
       }
     }
   }
@@ -77,6 +81,7 @@ final class Walking {
   private double roughness;
   private double alternating;
   private double bobbing;
+  private final Rhythm rhythm;
   private final double[] tiltMean;
   private final double[] tiltSquares;
   private double score;
@@ -90,6 +95,7 @@ final class Walking {
     startSideways = settings.sideways() < 0 ? 0 : sensors[settings.sideways()];
     grounded = new int[settings.feet().length];
     last = sensors;
+    rhythm = settings.rhythm() ? new Rhythm() : null;
     tiltMean = new double[settings.tilts().length];
     tiltSquares = new double[tiltMean.length];
     sinceContact = new int[grounded.length];
@@ -129,6 +135,9 @@ final class Walking {
     }
     if (settings.height() >= 0) {
       bobbing += Math.abs(sensors[settings.height()] - last[settings.height()]);
+    }
+    if (rhythm != null) {
+      rhythm.add(sensors[settings.height()]);
     }
     for (int i = 0; i < tiltMean.length; i++) {
       double tilt = sensors[settings.tilts()[i]];
@@ -176,7 +185,8 @@ final class Walking {
 
   /**
    * From 0 to 1. The parts that make a gait are multiplied, because none of them can replace another one: all feet are
-   * used, enough of them carry the robot, neighbours alternate, they do not bounce, and the body does not rock.
+   * used, enough of them carry the robot, neighbours alternate, they do not bounce, every step is like the
+   * one before, and the body does not rock.
    */
   private double natural() {
     double natural = 1;
@@ -197,6 +207,9 @@ final class Walking {
     }
     if (settings.alternate()) {
       natural *= Math.clamp((alternating / samples - UNRELATED) / (ALTERNATING - UNRELATED), 0, 1);
+    }
+    if (rhythm != null) {
+      natural *= rhythm.evenness();
     }
     double calm = 0;
     int parts = 0;

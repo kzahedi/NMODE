@@ -12,7 +12,7 @@ class WalkingTest {
   private static final int STEPS = 100;
 
   private static Walking.Settings settings(double stride, double naturalness, int patience) {
-    return new Walking.Settings(0, 1, 0.5, new int[] {2, 3}, new int[] {4}, false, -1, new int[0], 0, 0, stride, naturalness, patience);
+    return new Walking.Settings(0, 1, 0.5, new int[] {2, 3}, new int[] {4}, false, -1, false, new int[0], 0, 0, stride, naturalness, patience);
   }
 
   private interface Body {
@@ -91,7 +91,7 @@ class WalkingTest {
   /** Four feet at 2 to 5, body height at 1; no sideways, no joints. */
   private static double four(double cruise, Body body) {
     int[] feet = {2, 3, 4, 5};
-    return walk(new Walking.Settings(0, -1, 0, feet, new int[0], true, 1, new int[0], cruise, 0, 0, 1, 0), body);
+    return walk(new Walking.Settings(0, -1, 0, feet, new int[0], true, 1, false, new int[0], cruise, 0, 0, 1, 0), body);
   }
 
   private static Body gait(double bobbing, int... shift) {
@@ -125,15 +125,15 @@ class WalkingTest {
   void alternatingNeedsPairs() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> new Walking.Settings(0, -1, 0, new int[] {1, 2, 3}, new int[0], true, -1, new int[0], 0, 0, 0, 1, 0));
+        () -> new Walking.Settings(0, -1, 0, new int[] {1, 2, 3}, new int[0], true, -1, false, new int[0], 0, 0, 0, 1, 0));
   }
 
   @Test
   void bouncingFeetAreOneStepButCountLess() {
     int[] feet = {2, 3};
-    var exact = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, new int[0], 0, 0, 0.8, 0, 0);
-    var held = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, new int[0], 0, 2, 0.8, 0, 0);
-    var natural = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, new int[0], 0, 2, 0.8, 1, 0);
+    var exact = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 0, 0.8, 0, 0);
+    var held = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 2, 0.8, 0, 0);
+    var natural = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 2, 0.8, 1, 0);
     Body firm = steps(4, 0, 10);
     Body bouncing = i -> i % 10 == 4 ? change(change(firm.at(i), 2, 0), 3, 0) : firm.at(i);
     assertEquals(4, walk(held, bouncing), 0.01);
@@ -143,8 +143,36 @@ class WalkingTest {
 
   @Test
   void rockingBodyCountsLessButNotASteadyTilt() {
-    var settings = new Walking.Settings(0, -1, 0, new int[0], new int[0], false, -1, new int[] {1}, 0, 0, 0, 1, 0);
+    var settings = new Walking.Settings(0, -1, 0, new int[0], new int[0], false, -1, false, new int[] {1}, 0, 0, 0, 1, 0);
     assertEquals(4, walk(settings, i -> new double[] {4.0 * i / STEPS, 7}), 1e-9);
     assertEquals(2, walk(settings, i -> new double[] {4.0 * i / STEPS, 7 + (i % 2 == 0 ? 8 : -8)}), 1e-6);
+  }
+
+  private static double evenness(java.util.function.IntToDoubleFunction height) {
+    var rhythm = new Rhythm();
+    for (int i = 0; i < 1000; i++) {
+      rhythm.add(height.applyAsDouble(i));
+    }
+    return rhythm.evenness();
+  }
+
+  @Test
+  void aSineHasTheBestRhythm() {
+    var random = new java.util.Random(1);
+    double sine = evenness(i -> 1 + 0.03 * Math.sin(i / 12.0));
+    double uneven = evenness(i -> 1 + 0.03 * Math.sin(i / 12.0) + 0.03 * Math.sin(i / 19.7));
+    double noise = evenness(i -> 1 + 0.03 * random.nextGaussian());
+    assertTrue(sine > 0.98, "" + sine);
+    assertTrue(uneven < 0.8, "" + uneven);
+    assertTrue(noise < 0.2, "" + noise);
+    assertTrue(evenness(i -> 1 + 0.0001 * i) < 0.05);
+    assertEquals(0, evenness(i -> 1), 1e-9);
+  }
+
+  @Test
+  void rhythmNeedsTheHeight() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new Walking.Settings(0, -1, 0, new int[0], new int[0], false, -1, true, new int[0], 0, 0, 0, 1, 0));
   }
 }
