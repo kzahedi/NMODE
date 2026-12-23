@@ -1,6 +1,6 @@
 # ISEE refactoring plan
 
-Status: main decisions made on 23 December 2026 (section 7). Phase 0 not started. No existing file changed, nothing committed.
+Status: main decisions made on 23 December 2026 (section 7). Phase 0 in progress on the local branch `modernise`; nothing pushed.
 
 ## 1. Goal
 
@@ -89,7 +89,7 @@ Old evolution code with the old pole simulator, in one process, on Java 25: 30 r
 - Each evaluation is a single trial from a random start, so fitness is noisy: the best of generation 1 reached 95.73 by luck.
 - The best networks have a median of 6 neurons, the minimum. This task does not test structure evolution, so harder ones are needed (section 4, test program).
 
-The driver is `Baseline.java.txt` in this folder.
+These numbers come from a first, unseeded driver. The seeded one is `legacy/tools/reference/Baseline.java`.
 
 ## 3. Approach
 
@@ -159,7 +159,7 @@ All variants start near upright and have one motor, the force on the cart. Each 
 
 ```
 +----------------------------------------------------------------------+
-| ISEE   Experiments   Evolve   Network   Analyse        run 12  ▶ ⏸ ■ |
+| ISEE   [ Evolve ]  [ Run ]  [ Analyse ]                run 12  ▶ ⏸ ■ |
 +--------------+-------------------------------------+-----------------+
 | Experiments  |  Fitness: best / mean / spread      | Parameters      |
 |  pole        |      ______-------                  |  Population  50 |
@@ -172,9 +172,12 @@ All variants start near upright and have one motor, the force on the cart. Each 
 +--------------+-------------------------------------+-----------------+
 ```
 
-- **Evolve:** live curves, the ranked population, and parameters with explanation, range and reset.
-- **Network:** graph view and editor. Click an individual to see it, its ancestors, and its behaviour in the simulator.
-- **Analyse:** Brightwell's tools in one place. Drag a parameter and the plot updates. Export as SVG, PNG or CSV.
+EvoSun and Hinton become one tool. The window has three modes, and the selected experiment and network stay selected when you switch:
+
+- **Evolve** (was EvoSun): live curves, the ranked population, and parameters with explanation, range and reset.
+- **Run** (was Hinton): one network controls the simulator, live. Graph view and editor, sensor and motor plots, start, pause, single step, and changing a weight while it runs. Works for an evolved network, a loaded file or one drawn by hand, without an evolution.
+- **Analyse** (was Brightwell): its tools in one place. Drag a parameter and the plot updates. Export as SVG, PNG or CSV.
+- Click an individual in Evolve to open it in Run or Analyse. Evolution continues in the background.
 - Long calculations run in the background with progress and cancel.
 
 ### What happens to the old parts
@@ -216,7 +219,7 @@ Each phase ends with something that works. The next one starts after your OK.
 - *Done when* a controller evolved from the command line drives the vehicle and can be replayed.
 
 **Phase 4: the application**
-- Clickable mock-up first, for your feedback; then Evolve and Network.
+- Clickable mock-up first, for your feedback; then Evolve and Run. Analyse follows in phase 5.
 - Includes the pole balancer view: cart and segments animated, with the network running live.
 - *Done when* you can set up, run, pause, inspect and replay an experiment without the command line.
 
@@ -249,6 +252,7 @@ Order: engine first, as listed. Phases 3, 4 and 5 depend on 2 but not on each ot
 4. **Dropped:** Khepera serial and 2D connections, CEN connection, 7 converter formats, XFig/DIA/PPM export, Mandelbrot and magnetic pendulum.
 5. **Added:** segmented pole balancer with 1, 2 or 3 segments as the test program.
 6. **Names:** castle names for the modules; Donnington replaces Hinton.
+7. **One tool:** EvoSun and Hinton are merged. The window has the modes Evolve, Run and Analyse. `wallingford` and `donnington` stay separate modules underneath, so a network can run without the evolution code.
 
 Still open:
 - Real evolution files from the archive, for testing the old XML reader (needed in phase 1).
