@@ -26,6 +26,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -109,6 +110,7 @@ final class SetupView extends BorderPane {
             20, "page",
             new VBox(4, Ui.label("New experiment", "title"),
                 Ui.label("Evolves networks for a task. The parameters at the right can also be changed later.", "soft")),
+            examples(),
             Ui.choice(task, t -> Words.label(t.name()), Tasks.all()),
             columns);
     var scroll = Ui.scroll(page);
@@ -129,6 +131,33 @@ final class SetupView extends BorderPane {
         });
     suggestFolder();
     say("");
+  }
+
+  private VBox examples() {
+    var buttons = new FlowPane(8, 8);
+    try {
+      for (Examples.Example each : Examples.all(Tasks::named)) {
+        buttons.getChildren().add(Ui.button(each.name(), "plain", () -> use(each.config())));
+      }
+    } catch (IOException e) {
+      session.say(Words.problem(e));
+    }
+    return new VBox(
+        6, Ui.label("Ready settings", "dial-name"), buttons,
+        Ui.label("Fill in everything on this page and at the right with values that work well for this task", "help"));
+  }
+
+  /** Types a configuration into all forms. The folder, the length and the threads stay. */
+  void use(RunConfig config) {
+    say("");
+    settings.get(config.task().name()).type(config.taskSettings());
+    task.set(Tasks.named(config.task().name()));
+    transfer.set(config.network().transfer());
+    synapses.set(config.network().synapseMode());
+    rule.set(config.network().learningRule() == null ? NO_RULE : config.network().learningRule());
+    run.field("firstNetwork").set("");
+    run.field("seed").set(Long.toString(config.seed()));
+    evolution.type(config.evolution());
   }
 
   private static VBox chosen(String name, String help, HBox choice) {

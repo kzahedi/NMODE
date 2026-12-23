@@ -22,6 +22,22 @@ dependencies {
     }
 }
 
+// The ready settings for "New experiment". They stay in one place, the folder examples.
+val examples = rootProject.layout.projectDirectory.dir("examples").asFileTree.matching { include("*.json") }
+
+val listExamples by tasks.registering {
+    val files: FileCollection = examples
+    val list = layout.buildDirectory.file("examples/list.txt")
+    inputs.files(files)
+    outputs.file(list)
+    doLast { list.get().asFile.writeText(files.files.map { it.name }.sorted().joinToString("\n", postfix = "\n")) }
+}
+
+tasks.processResources {
+    from(examples) { into("isee/windsor/examples") }
+    from(listExamples) { into("isee/windsor/examples") }
+}
+
 application {
     mainModule = "isee.windsor"
     mainClass = "isee.windsor.Windsor"

@@ -99,6 +99,11 @@ final class Form {
     }
   }
 
+  /** Types these values, as a person would. */
+  void type(Values values) {
+    fields.values().forEach(f -> f.set(values.text(f.parameter.name())));
+  }
+
   /** Types the standard value into every field. */
   void standard() {
     fields.values().forEach(f -> f.set(f.parameter.standard()));
