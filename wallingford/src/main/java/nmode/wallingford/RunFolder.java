@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +32,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 /**
@@ -56,8 +58,8 @@ public final class RunFolder implements AutoCloseable {
       "generation,evaluated,bestFitness,meanFitness,deviation,bestAfterCosts,bestId,bestHidden,bestSynapses,"
           + "meanHidden,meanSynapses";
   static final String INDIVIDUALS = "generation,id,parent,born,fitness,afterCosts,offspring,hidden,synapses";
-  /** Another column, only in runs with modules. */
-  private static final String MATE = ",mate";
+  /** More columns. Older runs do not have them, and do not get them. */
+  private static final String MORE = ",mate,origin,traits";
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -72,15 +74,17 @@ public final class RunFolder implements AutoCloseable {
       int offspring,
       int hidden,
       int synapses,
-      long mate) {
-    /** With one parent. */
+      long mate,
+      int origin,
+      List<Double> traits) {
+    /** With one parent, and without traits. */
     public Entry(
         int generation, long id, long parent, int born, double fitness, double afterCosts, int offspring, int hidden,
         int synapses) {
-      this(generation, id, parent, born, fitness, afterCosts, offspring, hidden, synapses, -1);
+      this(generation, id, parent, born, fitness, afterCosts, offspring, hidden, synapses, -1, 0, List.of());
     }
 
-    static Entry of(int generation, Individual i) {
+    public static Entry of(int generation, Individual i) {
       return new Entry(
           generation,
           i.id(),
@@ -91,7 +95,9 @@ public final class RunFolder implements AutoCloseable {
           i.offspring(),
           i.hidden(),
           i.genome().synapses().size(),
-          i.mate());
+          i.mate(),
+          i.origin(),
+          i.traits());
     }
   }
 
@@ -114,7 +120,7 @@ public final class RunFolder implements AutoCloseable {
     try {
       checkEmpty(folder); // Another program may have been faster.
       Files.writeString(folder.resolve("generations.csv"), GENERATIONS + "\n");
-      Files.writeString(folder.resolve("individuals.csv"), INDIVIDUALS + (config.network().modules() == null ? "" : MATE) + "\n");
+      Files.writeString(folder.resolve("individuals.csv"), INDIVIDUALS + MORE + "\n");
       Files.writeString(folder.resolve("networks.jsonl"), "");
       run.writeConfig(config);
       return run;
@@ -194,11 +200,8 @@ public final class RunFolder implements AutoCloseable {
   public void append(Generation generation, Evolution evolution) throws IOException {
     int number = generation.number();
     append("generations.csv", List.of(line(generation)));
-    append(
-        "individuals.csv",
-        generation.individuals().stream()
-            .map(i -> line(Entry.of(number, i)) + (i.modules() == null ? "" : "," + i.mate()))
-            .toList());
+    boolean more = hasMore();
+    append("individuals.csv", generation.individuals().stream().map(i -> line(Entry.of(number, i), more)).toList());
     var networks = new ArrayList<String>();
     for (Individual i : evolution.state().survivors()) {
       if (i.born() == number) {
@@ -236,10 +239,20 @@ public final class RunFolder implements AutoCloseable {
         g.mean(i -> i.genome().synapses().size()));
   }
 
-  private static String line(Entry e) {
-    return join(
-        e.generation(), e.id(), e.parent(), e.born(), e.fitness(), e.afterCosts(), e.offspring(), e.hidden(),
-        e.synapses());
+  private boolean hasMore() throws IOException {
+    try (var in = Files.newBufferedReader(folder.resolve("individuals.csv"))) {
+      return (INDIVIDUALS + MORE).equals(in.readLine());
+    }
+  }
+
+  private static String line(Entry e, boolean more) {
+    String line =
+        join(
+            e.generation(), e.id(), e.parent(), e.born(), e.fitness(), e.afterCosts(), e.offspring(), e.hidden(),
+            e.synapses());
+    return more
+        ? line + "," + join(e.mate(), e.origin(), e.traits().stream().map(String::valueOf).collect(Collectors.joining(";")))
+        : line;
   }
 
   private static String join(Object... values) {
@@ -316,7 +329,9 @@ public final class RunFolder implements AutoCloseable {
         Integer.parseInt(v[6]),
         Integer.parseInt(v[7]),
         Integer.parseInt(v[8]),
-        v.length > 9 ? Long.parseLong(v[9]) : -1);
+        v.length > 9 ? Long.parseLong(v[9]) : -1,
+        v.length > 10 ? Integer.parseInt(v[10]) : 0,
+        v.length > 11 ? Arrays.stream(v[11].split(";")).map(Double::valueOf).toList() : List.of());
   }
 
   /**
@@ -377,7 +392,7 @@ public final class RunFolder implements AutoCloseable {
       throw new IOException("networks.jsonl in " + folder + " lacks individual " + (from == null ? parent : mate));
     }
     RunConfig config = config();
-    return Evolution.child(config, config.evolutionAt(found.getFirst().born()), from, other, id);
+    return Evolution.child(config, config.evolutionAt(found.getFirst().born()), from, other, id).body();
   }
 
   private Body first() throws IOException {
@@ -577,9 +592,8 @@ public final class RunFolder implements AutoCloseable {
       ObjectNode node = survivors.addObject();
       node.put("id", i.id());
       node.put("parent", i.parent());
-      if (i.modules() != null) {
-        node.put("mate", i.mate());
-      }
+      node.put("mate", i.mate());
+      node.put("origin", i.origin());
       node.put("born", i.born());
       // As text, because JSON has no word for "not a number".
       node.put("fitness", Double.toString(i.fitness()));
@@ -619,10 +633,12 @@ public final class RunFolder implements AutoCloseable {
               node.path("parent").asLong(),
               node.path("mate").asLong(-1),
               node.path("born").asInt(),
+              node.path("origin").asInt(),
               body.genome(),
               body.modules(),
               Double.parseDouble(node.path("fitness").asText()),
               Double.parseDouble(node.path("afterCosts").asText()),
+              List.of(), // Every trial gives new ones.
               node.path("offspring").asInt()));
     }
     var state = new Evolution.State(root.path("generation").asInt(), root.path("nextId").asLong(), survivors);

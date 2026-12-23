@@ -270,6 +270,11 @@ public final class Yars implements Environment {
     return new Step(selected(sensors), broken ? 0 : reward, finished);
   }
 
+  @Override
+  public List<Double> traits() {
+    return walking == null ? List.of() : walking.traits();
+  }
+
   /** How many motor commands turn round in this step. Very small changes do not count. */
   private int reversals(double[] values) {
     int reversals = 0;

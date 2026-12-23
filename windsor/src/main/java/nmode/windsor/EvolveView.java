@@ -6,6 +6,8 @@ import nmode.wallingford.EvolutionSettings;
 import nmode.wallingford.RunFolder.Entry;
 import java.util.ArrayList;
 import java.util.List;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import java.util.function.Function;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.control.Button;
@@ -27,8 +29,25 @@ final class EvolveView extends BorderPane {
 
   private record Row(int rank, Entry entry) {}
 
+  /** What the picture shows. */
+  private enum View {
+    FITNESS(History.Measure.FITNESS),
+    NEURONS(History.Measure.NEURONS),
+    SYNAPSES(History.Measure.SYNAPSES),
+    WAYS(null);
+
+    final History.Measure measure;
+
+    View(History.Measure measure) {
+      this.measure = measure;
+    }
+  }
+
   private final Session session;
   private final LineagePlot plot;
+  private final WaysPlot ways;
+  private final ObjectProperty<View> view = new SimpleObjectProperty<>(View.FITNESS);
+  private final Label hint = Ui.label("", "soft");
   private final TableView<Row> table = new TableView<>();
   private final Label title = Ui.label("", "title");
   private final Label facts = Ui.label("", "soft");
@@ -49,19 +68,37 @@ final class EvolveView extends BorderPane {
   EvolveView(Session session, Theme theme) {
     this.session = session;
     plot = new LineagePlot(theme, session::pick);
+    ways = new WaysPlot(theme, session::pick);
     buildTable();
     var controls = Ui.row(10, untilField(), one, stop, main);
     controls.setMaxHeight(USE_PREF_SIZE);
     var head = Ui.pair(new VBox(title, facts, Ui.button("New run like this", "link", this::again)), controls);
     var plotHead =
         Ui.pair(
-            Ui.label("Each dot is one individual. Click one to follow its ancestors.", "soft"),
-            Ui.choice(plot.measure, m -> m.label, List.of(History.Measure.values())));
-    var center = Ui.column(12, "stage", head, problem, plotHead, plot, table);
-    VBox.setVgrow(plot, Priority.ALWAYS);
+            hint, Ui.choice(view, v -> v.measure == null ? "Ways of moving" : v.measure.label, List.of(View.values())));
+    var pictures = new StackPane(plot, ways);
+    Runnable look =
+        () -> {
+          boolean lineage = view.get().measure != null;
+          plot.setVisible(lineage);
+          ways.setVisible(!lineage);
+          hint.setText(
+              lineage
+                  ? "Each dot is one individual. Click one to follow its ancestors."
+                  : "The latest generation. Darker is fitter, and a ring marks the best of each class.");
+          if (lineage) {
+            plot.measure.set(view.get().measure);
+          }
+          plot();
+        };
+    view.addListener((o, a, b) -> look.run());
+    look.run();
+    var center = Ui.column(12, "stage", head, problem, plotHead, pictures, table);
+    VBox.setVgrow(pictures, Priority.ALWAYS);
     table.setPrefHeight(270);
     table.setMinHeight(120);
-    plot.setMinHeight(180);
+    pictures.setMinHeight(180);
+    session.showWays = () -> view.set(View.WAYS);
 
     var setupForm = new Form(allParameters());
     var modules = new ModulesView(session, theme, () -> session.planning.set(false));
@@ -235,7 +272,9 @@ final class EvolveView extends BorderPane {
   private void plot() {
     if (shown != null) {
       Session.Pick pick = session.pick.get();
-      plot.show(shown.history(), pick != null && pick.item() == session.item.get() ? pick.entry() : null);
+      Entry chosen = pick != null && pick.item() == session.item.get() ? pick.entry() : null;
+      plot.show(shown.history(), chosen);
+      ways.show(shown.latest(), shown.config().task().traits(), shown.settings().whole("ways"), chosen);
     }
   }
 

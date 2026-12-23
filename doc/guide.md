@@ -133,13 +133,27 @@ Splitting, merging and connections can be switched off on the page of the plan. 
 
 Modules need conventional synapses without a learning rule, and cannot be combined with `--mirror` or `--start`.
 
+### Different ways of moving
+
+A population tends to become a family: after some generations, everyone descends from the same ancestor and looks for improvements in the same place. The settings in the group "Diversity" work against that. They are off by default.
+
+| Setting | What happens |
+|---|---|
+| `ways` | The best for each way of moving stays. For walking robots there are two traits: how long the feet are on the ground, and how many steps each foot makes per second. Each is divided into this many classes. Everyone is tested again in each generation, so nobody stays because of one lucky score |
+| `youth` | A line that is younger than this many generations competes only with other young ones. A child with a design from another parent begins a new line, because its parts have to get used to each other |
+| `newcomers` | So many children of the very first network come in each generation, each the beginning of a new line |
+
+One half of the offspring is divided equally between the classes and the young ones, the other half goes to the best of all. "Ways of moving", above the picture of a run, shows where everyone in the latest generation is. Other tasks have no traits, so there `ways` changes nothing.
+
+Every class that has someone in it adds one who is tested again, so a generation can take longer than `populationSize` suggests.
+
 ## The run folder
 
 | File | Contents |
 |---|---|
 | `config.json` | everything that decides the result: seed, task, settings, and changes during the run |
 | `generations.csv` | one line per generation |
-| `individuals.csv` | one line for everyone in every generation, with parent and fitness |
+| `individuals.csv` | one line for everyone in every generation, with parents, fitness, the generation in which the line began, and traits |
 | `networks.jsonl` | the network of everyone who had children |
 | `best.json` | the fittest network of the latest generation |
 | `checkpoint.json` | where to go on |

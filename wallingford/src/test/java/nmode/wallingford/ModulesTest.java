@@ -225,6 +225,12 @@ class ModulesTest {
 
   /** The follow task has one sensor and one motor. */
   private static RunConfig run() {
+    return run(Map.of());
+  }
+
+  private static RunConfig run(Map<String, String> more) {
+    var settings = new HashMap<>(Map.of("populationSize", "12", "newNeuron", "0.2", "connectivity", "0.5"));
+    settings.putAll(more);
     var plan =
         new ModulePlan(
             ModulePlan.names(spec().sensors()),
@@ -235,19 +241,48 @@ class ModulesTest {
     return new RunConfig(
         3, task, new Values(task.parameters(), Map.of()),
         NetworkPlan.STANDARD.withModules(plan),
-        EvolutionSettings.of(Map.of("populationSize", "12", "newNeuron", "0.2", "connectivity", "0.5")));
+        EvolutionSettings.of(settings));
   }
+
+  private static final Map<String, String> DIVERSE = Map.of("ways", "4", "youth", "3", "newcomers", "2", "crossover", "0.5");
 
   @Test
   void aStoppedRunGoesOnAsIfNothingHadHappened(@TempDir Path folder) throws Exception {
-    try (var evolution = new Evolution(run(), 2);
-        var whole = RunFolder.create(folder.resolve("whole"), run(), n -> new Follow())) {
+    goesOn(folder.resolve("plain"), run());
+    goesOn(folder.resolve("diverse"), run(DIVERSE));
+  }
+
+  @Test
+  void newcomersAndDifferentWaysStay() throws Exception {
+    try (var evolution = new Evolution(run(DIVERSE), 2)) {
+      for (int g = 1; g <= 12; g++) {
+        int number = g;
+        Generation now = evolution.next();
+        List<Individual> all = now.individuals();
+        assertEquals(2, all.stream().filter(i -> i.born() == number && i.origin() == number && i.parent() == 0 && i.mate() < 0).count());
+        var values = evolution.config().evolutionAt(g);
+        var groups = new HashMap<Long, Individual>();
+        for (Individual i : all) {
+          assertEquals(2, i.traits().size());
+          assertTrue(i.origin() <= i.born());
+          groups.putIfAbsent(Evolution.group(i, g, values), i); // The best one comes first.
+        }
+        assertTrue(groups.containsKey(-1L));
+        groups.values().forEach(i -> assertTrue(i.offspring() > 0));
+      }
+    }
+  }
+
+  private static void goesOn(Path folder, RunConfig config) throws Exception {
+    Files.createDirectories(folder);
+    try (var evolution = new Evolution(config, 2);
+        var whole = RunFolder.create(folder.resolve("whole"), config, n -> new Follow())) {
       for (int i = 0; i < 6; i++) {
         whole.append(evolution.next(), evolution);
       }
     }
-    try (var evolution = new Evolution(run(), 3);
-        var parts = RunFolder.create(folder.resolve("parts"), run(), n -> new Follow())) {
+    try (var evolution = new Evolution(config, 3);
+        var parts = RunFolder.create(folder.resolve("parts"), config, n -> new Follow())) {
       for (int i = 0; i < 3; i++) {
         parts.append(evolution.next(), evolution);
       }
@@ -426,7 +461,7 @@ class ModulesTest {
             new SplittableRandom(1));
     Modules modules = NetworkPlan.STANDARD.withModules(plan).first(FOUR_LEGS, EvolutionSettings.standard()).modules();
     for (int i = 1; i < 20; i++) {
-      modules = changes.child(modules, null, i);
+      modules = changes.child(modules, null, i).modules();
     }
     assertEquals(2, modules.parts().size());
     assertEquals(plan.connections().size(), modules.connections().size());
@@ -445,7 +480,7 @@ class ModulesTest {
     for (int id = 1; id < 600; id++) {
       Modules parent = all.get(random.nextInt(Math.max(0, all.size() - 20), all.size()));
       Modules mate = random.nextInt(3) == 0 ? all.get(random.nextInt(all.size())) : null;
-      Modules child = changes.child(parent, mate, id);
+      Modules child = changes.child(parent, mate, id).modules();
       sound(child);
       child.whole(LEGS);
       sizes.add(child.parts().size());

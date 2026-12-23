@@ -75,8 +75,8 @@ The plan becomes a part of `config.json`. Files of the first NMODE (`<module>`, 
 
 1. Plan, designs and places, import, and a check that the 2017 ant walks the same way as before. **Built.** The motors of the best 2017 ant differ by less than 1e-12 in 1,000 steps from the formulas of the old program.
 2. The page. **Built.**
-3. Mutation inside designs with adapting steps, splitting, merging, new connections, exchange between parents. **Built.** A split and a new connection leave the movements the same at first; tests check this. Whether all this finds better ants is open until step 5. That a child with an exchanged design counts as young comes with step 4.
-4. Archive of ways of walking, and age.
+3. Mutation inside designs with adapting steps, splitting, merging, new connections, exchange between parents. **Built.** A split and a new connection leave the movements the same at first; tests check this. Whether all this finds better ants is open until step 5.
+4. Archive of ways of walking, and age. **Built**, off by default: `ways`, `youth` and `newcomers`. The archive is a part of the population and is tested again in every generation, because one lucky score would otherwise stay for good. In a first short run with the 2017 ant everyone was in a few of the 25 classes, so walking robots may need finer ones.
 5. Comparison: with and without modules, the same number of trials, several seeds each.
 
 The comparison decides what becomes the standard.

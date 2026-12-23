@@ -44,6 +44,22 @@ class WalkingTest {
   }
 
   @Test
+  void tellsGaitsApart() {
+    var slow = new Walking(settings(0, 1, 0), steps(4, 0, 25).at(0));
+    var fast = new Walking(settings(0, 1, 0), steps(4, 0, 5).at(0));
+    for (int i = 1; i <= STEPS; i++) {
+      slow.step(steps(4, 0, 25).at(i));
+      fast.step(steps(4, 0, 5).at(i));
+    }
+    // Both feet together are always half on the ground; a step of one second is 1 per second and foot.
+    assertEquals(0.5, slow.traits().get(0), 0.01);
+    assertEquals(0.5, fast.traits().get(0), 0.01);
+    assertEquals(1 / 1.5, slow.traits().get(1), 0.01);
+    assertEquals(5 / 5.5, fast.traits().get(1), 0.01);
+    assertEquals(Walking.TRAITS.size(), slow.traits().size());
+  }
+
+  @Test
   void shortStepsCountLess() {
     // Each foot comes down 5 times in 4 m, so a step has 0.8 m.
     assertEquals(4, walk(settings(0.8, 0, 0), steps(4, 0, 10)), 1e-9);

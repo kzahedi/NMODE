@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -41,6 +42,8 @@ public final class Evolution implements AutoCloseable {
   private final LearningRule rule;
   private RunConfig config;
   private State state;
+  /** Only if somebody needs it. */
+  private Body first;
 
   public Evolution(RunConfig config, int threads) {
     this(config, null, threads);
@@ -63,8 +66,21 @@ public final class Evolution implements AutoCloseable {
     Environment environment = config.task().create(config.taskSettings());
     idle.add(environment);
     Body first = config.network().first(environment.spec(), settings);
-    Individual individual = Individual.child(0, -1, -1, 0, first).withOffspring(settings.whole("populationSize"));
+    Individual individual = Individual.child(0, -1, -1, 0, 0, first).withOffspring(settings.whole("populationSize"));
     return new State(0, 1, List.of(individual));
+  }
+
+  /** The very first network, from which every newcomer comes. */
+  private Body first() {
+    if (first == null) {
+      Environment environment = idle.poll();
+      if (environment == null) {
+        environment = config.task().create(config.taskSettings());
+      }
+      idle.add(environment);
+      first = config.network().first(environment.spec(), config.evolutionAt(1));
+    }
+    return first;
   }
 
   public RunConfig config() {
@@ -89,15 +105,23 @@ public final class Evolution implements AutoCloseable {
     for (Individual parent : state.survivors()) {
       for (int i = 0; i < parent.offspring(); i++) {
         // Still with the genome of the parent; the worker changes it.
-        everyone.add(Individual.child(id, parent.id(), mate(parent, id, settings), number, parent.body()));
+        everyone.add(Individual.child(id, parent.id(), mate(parent, id, settings), number, parent.origin(), parent.body()));
         id++;
       }
+    }
+    for (int i = 0; i < settings.whole("newcomers"); i++) {
+      everyone.add(Individual.child(id++, 0, -1, number, number, first()));
     }
     evaluate(everyone, number, settings);
     everyone.sort(Comparator.comparingDouble(Individual::rank).reversed());
 
     double[] fitness = everyone.stream().mapToDouble(Individual::afterCosts).toArray();
-    int[] offspring = Selection.offspring(fitness, settings, Seeds.random(config.seed(), Seeds.SELECTION, number));
+    var random = Seeds.random(config.seed(), Seeds.SELECTION, number);
+    int[] offspring =
+        settings.whole("ways") == 0 && settings.whole("youth") == 0
+            ? Selection.offspring(fitness, settings, random)
+            : Selection.offspring(
+                fitness, everyone.stream().mapToLong(i -> group(i, number, settings)).toArray(), settings, random);
     var survivors = new ArrayList<Individual>();
     for (int i = 0; i < offspring.length; i++) {
       everyone.set(i, everyone.get(i).withOffspring(offspring[i]));
@@ -112,6 +136,19 @@ public final class Evolution implements AutoCloseable {
     }
     state = new State(number, id, survivors);
     return new Generation(number, everyone);
+  }
+
+  /** Who competes with whom: new lines with each other, and all others with those that move in the same way. */
+  static long group(Individual individual, int number, Values settings) {
+    if (number - individual.origin() < settings.whole("youth")) {
+      return -1;
+    }
+    long ways = settings.whole("ways");
+    long group = 0;
+    for (double trait : individual.traits()) {
+      group = group * Math.max(1, ways) + (long) Math.clamp(trait * ways, 0, Math.max(0, ways - 1));
+    }
+    return group;
   }
 
   /** The id of a second parent, or -1. Whoever has more offspring is also chosen more often. */
@@ -141,16 +178,17 @@ public final class Evolution implements AutoCloseable {
   }
 
   private void evaluate(List<Individual> everyone, int number, Values settings) throws InterruptedException {
-    var parents = new HashMap<Long, Body>();
-    state.survivors().forEach(i -> parents.put(i.id(), i.body()));
+    var parents = new HashMap<Long, Individual>();
+    state.survivors().forEach(i -> parents.put(i.id(), i));
     parallel(number, everyone.size(), i -> everyone.set(i, born(everyone.get(i), number, settings, parents)));
 
     int trials = settings.whole("trials");
     int first = settings.on("screening") ? 1 : trials;
     var scores = new double[everyone.size()][trials];
+    var traits = new double[everyone.size()][trials][];
     parallel(
         number, everyone.size() * first,
-        k -> scores[k / first][k % first] = trial(everyone.get(k / first), number, k % first, settings));
+        k -> trial(everyone.get(k / first), number, k % first, settings, scores[k / first], traits[k / first]));
     var fitness = new double[everyone.size()];
     if (first == trials) {
       Arrays.setAll(fitness, i -> together(scores[i], settings));
@@ -168,7 +206,7 @@ public final class Evolution implements AutoCloseable {
           k -> {
             int i = better[k / more];
             int t = first + k % more;
-            scores[i][t] = trial(everyone.get(i), number, t, settings);
+            trial(everyone.get(i), number, t, settings, scores[i], traits[i]);
           });
       double lowest = Double.POSITIVE_INFINITY;
       var tested = new boolean[fitness.length];
@@ -188,8 +226,18 @@ public final class Evolution implements AutoCloseable {
       double costs =
           settings.number("neuronCost") * now.hidden()
               + settings.number("synapseCost") * now.genome().synapses().size();
-      everyone.set(i, now.evaluated(fitness[i], fitness[i] - costs));
+      everyone.set(i, now.evaluated(fitness[i], fitness[i] - costs, average(traits[i])));
     }
+  }
+
+  /** Over the trials that took place. */
+  private static List<Double> average(double[][] traits) {
+    double[][] known = Arrays.stream(traits).filter(Objects::nonNull).toArray(double[][]::new);
+    return known.length == 0
+        ? List.of()
+        : IntStream.range(0, known[0].length)
+            .mapToObj(k -> Arrays.stream(known).mapToDouble(t -> t[k]).average().orElse(0))
+            .toList();
   }
 
   /** For comparing: a trial without a valid result is the worst. */
@@ -244,13 +292,18 @@ public final class Evolution implements AutoCloseable {
     }
   }
 
-  private Individual born(Individual individual, int number, Values settings, Map<Long, Body> parents) {
+  private Individual born(Individual individual, int number, Values settings, Map<Long, Individual> parents) {
     if (individual.born() != number) {
       return individual;
     }
-    Body body = child(config, settings, individual.body(), parents.get(individual.mate()), individual.id());
-    return Individual.child(individual.id(), individual.parent(), individual.mate(), number, body);
+    Individual mate = parents.get(individual.mate());
+    Child child = child(config, settings, individual.body(), mate == null ? null : mate.body(), individual.id());
+    int older = mate == null ? individual.origin() : Math.min(individual.origin(), mate.origin());
+    return Individual.child(individual.id(), individual.parent(), individual.mate(), number, child.exchanged() ? number : older, child.body());
   }
+
+  /** @param exchanged whether a design comes from the second parent */
+  record Child(Body body, boolean exchanged) {}
 
   /**
    * The offspring with this id. Always the same, so it can be made again if only the parents were saved.
@@ -258,26 +311,30 @@ public final class Evolution implements AutoCloseable {
    * @param settings of the generation in which it was born
    * @param mate the second parent or null
    */
-  static Body child(RunConfig config, Values settings, Body parent, Body mate, long id) {
+  static Child child(RunConfig config, Values settings, Body parent, Body mate, long id) {
     var mutation = new Mutation(settings);
     var random = Seeds.random(config.seed(), Seeds.MUTATION, id);
     Mirror mirror = config.network().mirror();
     ModulePlan plan = config.network().modules();
     if (plan != null) {
-      return Body.of(
-          plan,
+      ModuleChanges.Child child =
           new ModuleChanges(plan, mutation, settings, random)
-              .child(parent.modules(), mate == null ? null : mate.modules(), id));
+              .child(parent.modules(), mate == null ? null : mate.modules(), id);
+      return new Child(Body.of(plan, child.modules()), child.exchanged());
     }
     Genome genome = parent.genome();
-    return new Body(
-        mirror == null ? mutation.mutate(genome, random) : mirror.full(mutation.mutate(mirror.half(genome), random)),
-        null);
+    Genome changed =
+        mirror == null ? mutation.mutate(genome, random) : mirror.full(mutation.mutate(mirror.half(genome), random));
+    return new Child(new Body(changed, null), false);
   }
 
-  private double trial(Individual individual, int number, int trial, Values settings) {
+  /** Writes the results to the place of this trial. */
+  private void trial(
+      Individual individual, int number, int trial, Values settings, double[] scores, double[][] traits) {
     var network = new Network(individual.genome(), rule);
-    return trial(network, trialSeed(config, number, individual.id(), trial), settings.on("randomActivity"));
+    Result done = trial(network, trialSeed(config, number, individual.id(), trial), settings.on("randomActivity"));
+    scores[trial] = done.fitness();
+    traits[trial] = done.traits();
   }
 
   /** The seed of a trial, for repeating it. */
@@ -288,26 +345,33 @@ public final class Evolution implements AutoCloseable {
         : Seeds.of(config.seed(), Seeds.TRIAL, generation, trial, id);
   }
 
+  private record Result(double fitness, double[] traits) {
+    static Result of(Trial trial) {
+      double fitness = trial.finish();
+      return new Result(fitness, trial.traits().stream().mapToDouble(d -> d).toArray());
+    }
+  }
+
   /** A simulator outside this program can crash, so a failed trial is repeated once with a new one. */
-  private double trial(Network network, long seed, boolean randomActivity) {
+  private Result trial(Network network, long seed, boolean randomActivity) {
     Environment environment = idle.poll();
     if (environment == null) {
       environment = config.task().create(config.taskSettings());
     }
     try {
-      double fitness;
+      Result result;
       try {
-        fitness = new Trial(network, environment, seed, randomActivity).finish();
+        result = Result.of(new Trial(network, environment, seed, randomActivity));
       } catch (RuntimeException e) {
         environment.close();
         environment = config.task().create(config.taskSettings());
-        fitness = new Trial(network, environment, seed, randomActivity).finish();
+        result = Result.of(new Trial(network, environment, seed, randomActivity));
       }
       idle.add(environment);
       if (workers.isShutdown()) {
         closeIdle(); // Too late for close, which does not wait for the trials that are going on.
       }
-      return fitness;
+      return result;
     } catch (RuntimeException e) {
       environment.close();
       throw e;

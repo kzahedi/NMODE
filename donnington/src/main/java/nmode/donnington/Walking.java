@@ -1,5 +1,8 @@
 package nmode.donnington;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * How well a robot with legs walks, in metres. It counts how far the robot gets along the track, less for drifting
  * sideways, and not more than at a comfortable speed. The full way counts only if the steps are long enough and the walk
@@ -28,6 +31,8 @@ final class Walking {
   private static final double ALTERNATING = 0.9;
 
   private static final double STEPS_PER_SECOND = 50;
+  /** Steps per second of one foot. */
+  static final double USUAL_RATE = 0.5;
   /** Progress in m that counts as getting on, for {@link #stuck}. */
   private static final double PROGRESS = 0.2;
 
@@ -254,6 +259,20 @@ final class Walking {
 
   private static double alternation(boolean one, boolean other) {
     return one != other ? 1 : one ? 0.5 : 0;
+  }
+
+  /** The names of {@link #traits}. */
+  static final List<String> TRAITS = List.of("Feet on the ground", "Steps per second");
+
+  /** What tells one gait from another: how long the feet are on the ground, and how often they step. */
+  List<Double> traits() {
+    double feet = Math.max(1, grounded.length);
+    double time = Math.max(1, samples);
+    double rate = touchdowns / feet / time * STEPS_PER_SECOND;
+    return List.of(
+        Arrays.stream(grounded).sum() / feet / time,
+        // Half at USUAL_RATE, and never quite 1 however fast the feet move.
+        rate / (rate + USUAL_RATE));
   }
 
   /** Whether the robot has not got on for too long. */

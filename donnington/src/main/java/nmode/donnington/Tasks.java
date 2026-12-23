@@ -41,6 +41,11 @@ public final class Tasks {
       String name, String description, List<Parameter> parameters, Function<Values, Environment> simulator)
       implements Task {
     @Override
+    public List<String> traits() {
+      return name.equals("yars") ? Walking.TRAITS : List.of();
+    }
+
+    @Override
     public Environment create(Values values) {
       return simulator.apply(values);
     }

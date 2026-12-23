@@ -11,6 +11,11 @@ public interface Task {
 
   List<Parameter> parameters();
 
+  /** Names for the values of {@link Environment#traits}. Without the settings for it, a simulator can also give none. */
+  default List<String> traits() {
+    return List.of();
+  }
+
   /** A new simulator. Every thread that evaluates networks gets its own. */
   Environment create(Values values);
 }

@@ -43,6 +43,7 @@ final class Follow implements Task {
       private SplittableRandom random;
       private double target;
       private int step;
+      private double side;
 
       @Override
       public Spec spec() {
@@ -53,6 +54,7 @@ final class Follow implements Task {
       public double[] reset(long seed) {
         random = new SplittableRandom(seed);
         step = 0;
+        side = 0;
         return next();
       }
 
@@ -63,12 +65,19 @@ final class Follow implements Task {
         }
         double reward = 100.0 / length * (1 - Math.abs(motors[0] + target) / 2);
         step++;
+        side += motors[0];
         return new Step(next(), reward, step == length);
       }
 
       private double[] next() {
         target = random.nextDouble() * 1.4 - 0.7;
         return new double[] {target};
+      }
+
+      /** Whether it moved more to one side, and nothing useful. */
+      @Override
+      public List<Double> traits() {
+        return List.of(side / length / 2 + 0.5, 0.3);
       }
 
       @Override

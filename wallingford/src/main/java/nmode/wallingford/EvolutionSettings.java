@@ -17,6 +17,7 @@ import java.util.Map;
  */
 public final class EvolutionSettings {
   public static final String SELECTION = "Selection";
+  public static final String DIVERSITY = "Diversity";
   public static final String MUTATION = "Mutation";
   public static final String MODULES = "Modules";
   public static final String COSTS = "Costs";
@@ -53,6 +54,12 @@ public final class EvolutionSettings {
             whole("populationSize", "New individuals per generation, on average", 1, 1_000_000, 50),
             number("selectionStrength", "0: everyone has equally many offspring. High: only the best", 0, 100, 0.55),
             whole("keepBest", "This many of the best always stay", 0, 1_000_000, 5)));
+    groups.put(
+        DIVERSITY,
+        List.of(
+            whole("ways", "Keeps the best for each way of moving: this many classes for each trait of the task. 0: off", 0, 50, 0),
+            whole("youth", "For this many generations a new line competes only with other new ones. 0: off", 0, 1_000_000, 0),
+            whole("newcomers", "Per generation, additional children of the very first network, each a new line", 0, 1_000_000, 0)));
     groups.put(
         MUTATION,
         List.of(

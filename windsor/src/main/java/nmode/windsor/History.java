@@ -71,10 +71,7 @@ final class History {
   static List<Entry> entries(Generation generation) {
     var all = new ArrayList<Entry>(generation.individuals().size());
     for (Individual i : generation.individuals()) {
-      all.add(
-          new Entry(
-              generation.number(), i.id(), i.parent(), i.born(), i.fitness(), i.afterCosts(), i.offspring(), i.hidden(),
-              i.genome().synapses().size()));
+      all.add(Entry.of(generation.number(), i));
     }
     return all;
   }

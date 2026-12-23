@@ -62,6 +62,31 @@ class SelectionTest {
     }
   }
 
+  @Test
+  void everyGroupGetsItsShare() {
+    var settings = EvolutionSettings.of(Map.of("populationSize", "60", "keepBest", "1", "selectionStrength", "3"));
+    // 50 good ones that move alike, and 10 bad ones that move in another way. One has no valid result.
+    double[] fitness = new double[61];
+    long[] groups = new long[61];
+    for (int i = 0; i < 60; i++) {
+      fitness[i] = i < 50 ? 100 - i : 5 - i * 0.01;
+      groups[i] = i < 50 ? 0 : 1;
+    }
+    fitness[60] = Double.NaN;
+    groups[60] = 2;
+    double sum = 0;
+    double others = 0;
+    for (int seed = 0; seed < 300; seed++) {
+      int[] offspring = Selection.offspring(fitness, groups, settings, new SplittableRandom(seed));
+      assertTrue(offspring[0] > 0 && offspring[50] > 0, "the best of each group stays");
+      assertEquals(0, offspring[60]);
+      sum += java.util.Arrays.stream(offspring).sum();
+      others += java.util.Arrays.stream(offspring, 50, 60).sum();
+    }
+    assertEquals(60, sum / 300, 1.5);
+    assertTrue(others / 300 > 14 && others / 300 < 20, "a quarter and a little more: " + others / 300);
+  }
+
   /** A mean above 745 makes exp(-mean) 0, which would stop counting too late or too early. */
   @ParameterizedTest
   @ValueSource(doubles = {0.3, 4, 60, 499, 501, 3000})

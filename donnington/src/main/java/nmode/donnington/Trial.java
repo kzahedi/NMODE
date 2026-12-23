@@ -3,6 +3,7 @@ package nmode.donnington;
 import nmode.cholsey.Network;
 import nmode.cholsey.NeuronType;
 import nmode.cholsey.Transfer;
+import java.util.List;
 import java.util.SplittableRandom;
 
 /**
@@ -96,6 +97,11 @@ public final class Trial {
       step();
     }
     return fitness;
+  }
+
+  /** See {@link Environment#traits}. */
+  public List<Double> traits() {
+    return environment.traits();
   }
 
   public Network network() {

@@ -47,18 +47,21 @@ final class ModuleChanges {
     connect = plan.freedom().connections() ? settings.number("changeConnections") : 0;
   }
 
+  /** @param exchanged whether it has a whole design from the second parent */
+  record Child(Modules modules, boolean exchanged) {}
+
   /**
    * @param mate the second parent or null
    * @param id of the child, also for a design that begins with it
    */
-  Modules child(Modules parent, Modules mate, long id) {
+  Child child(Modules parent, Modules mate, long id) {
     Modules child = parent;
     if (mate != null) {
       child = mix(parent, mate);
       if (child == parent) {
         child = exchange(parent, mate);
         if (child != parent) {
-          return child; // Another network is change enough.
+          return new Child(child, true); // Another network is change enough.
         }
       }
     }
@@ -71,7 +74,7 @@ final class ModuleChanges {
     if (happens(connect)) {
       child = random.nextBoolean() ? connect(child) : disconnect(child);
     }
-    return mutate(child);
+    return new Child(mutate(child), false);
   }
 
   private boolean happens(double probability) {
