@@ -121,6 +121,13 @@ class AnalysisTest {
   }
 
   @Test
+  void exponentsOfALargeNetworkStayAffordableAfterABifurcation() throws InterruptedException {
+    open(Nets.random(5, 5, 95, 2000, 1, 1), Tool.BIFURCATION);
+    analysis.tool.set(Tool.LIAPUNOV);
+    assertTrue(Suggest.cost(analysis.plan.get()) < 3e10);
+  }
+
+  @Test
   void afterCancelTheOldPictureIsNotTheResult() throws InterruptedException {
     open(Nets.chaos(), Tool.BIFURCATION);
     analysis.change(analysis.plan.get().with("warmUp", 100_000).with("points", 4000));

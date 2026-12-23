@@ -111,7 +111,11 @@ final class Analysis implements AutoCloseable {
           default -> null;
         };
     Plan there = related == null ? null : plans.get(related);
-    return there == null ? null : there.as(wanted);
+    if (there == null) {
+      return null;
+    }
+    // Basins share their result, so they must stay as they are. Exponents cost far more than outputs.
+    return wanted.isMap() ? there.as(wanted) : Suggest.affordable(there.as(wanted));
   }
 
   private Outcome find(Plan wanted) {

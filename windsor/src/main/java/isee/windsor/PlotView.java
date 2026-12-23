@@ -157,7 +157,6 @@ final class PlotView extends Drawing {
       left += (width - narrow) / 2;
       width = narrow;
     } else if (!hasY() && outcome.data() instanceof Basins) {
-      top += Math.max(0, height - 140) / 2;
       height = Math.min(height, 140);
     } else if (outcome.data() instanceof Transient t) {
       height = Math.min(height, HIGHEST_ROW * t.values().length);
@@ -185,7 +184,7 @@ final class PlotView extends Drawing {
     g.restore();
     axes(g);
     present(g);
-    drawLegend(g, keys, w, h - legend);
+    drawLegend(g, keys, w, top + height + BOTTOM);
   }
 
   // The pictures
@@ -524,7 +523,7 @@ final class PlotView extends Drawing {
           keys.add(new Key(theme.group(i), lines.get(i)));
         }
         if (contains(b.attractor(), Basins.NONE)) {
-          keys.add(new Key(theme.now().ink(), "Grows without limit"));
+          keys.add(new Key(theme.now().ink(), Findings.none(b)));
         }
       }
       case Basins b -> {

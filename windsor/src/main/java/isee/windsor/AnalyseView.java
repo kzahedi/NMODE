@@ -29,7 +29,6 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
-import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -43,7 +42,6 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.transform.Transform;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
@@ -54,10 +52,10 @@ final class AnalyseView extends BorderPane {
   /** What centrality can show. */
   private enum Measure {
     PATHS("Shortest paths through it", Centrality::betweenness),
-    CLOSENESS("Few steps to all others", Centrality::closeness),
     WAYS("Ways in times ways out", Centrality::degree),
+    OUT("Synapses from it", Centrality::out),
     IN("Synapses into it", Centrality::in),
-    OUT("Synapses from it", Centrality::out);
+    CLOSENESS("Few steps to all others", Centrality::closeness);
 
     private final String label;
     private final Function<Centrality, double[]> values;
@@ -562,7 +560,7 @@ final class AnalyseView extends BorderPane {
       session.save(file.toPath(), outcome::writeCsv);
       return;
     }
-    BufferedImage picture = picture();
+    BufferedImage picture = Pictures.copy((analysis.tool.get() == Tool.CENTRALITY ? network : plot).picture());
     session.save(
         file.toPath(),
         to -> {
@@ -570,15 +568,6 @@ final class AnalyseView extends BorderPane {
             throw new IOException("No picture could be written to " + to);
           }
         });
-  }
-
-  /** Twice as fine as on the screen, for printing. */
-  private BufferedImage picture() {
-    var settings = new SnapshotParameters();
-    settings.setTransform(Transform.scale(2, 2));
-    settings.setFill(plot.theme.now().ground());
-    var image = (analysis.tool.get() == Tool.CENTRALITY ? network : plot).snapshot(settings, null);
-    return Pictures.copy(image);
   }
 
   PlotView plot() {

@@ -188,10 +188,15 @@ final class Findings {
     if (count == 0) {
       return "The activations grow without limit from every start.";
     }
-    String some = lost ? " From some starts the activations grow without limit." : "";
+    String some = lost && count < Basins.MAX_ATTRACTORS ? " From some starts the activations grow without limit." : "";
+    long open = b.attractors().stream().filter(a -> a.period() == 0).count();
     return count == 1
         ? "All starting points lead to the same behaviour." + some
-        : count + " different behaviours. The network remembers where it started." + some;
+        : count + " different behaviours. "
+            + (open < 2
+                ? "The network remembers where it started."
+                : open + " of them have no short cycle and only different averages, so they may be the same.")
+            + some;
   }
 
   private static String settling(Basins b) {
@@ -269,9 +274,15 @@ final class Findings {
       }
     }
     if (rest > 0) {
-      lines.add((b.attractors().size() - GROUPS) + " others, " + percent(rest, all));
+      int others = b.attractors().size() - GROUPS;
+      lines.add(others + (others == 1 ? " other, " : " others, ") + percent(rest, all));
     }
     return lines;
+  }
+
+  /** What it means that a start belongs to no attractor. */
+  static String none(Basins b) {
+    return b.attractors().size() < Basins.MAX_ATTRACTORS ? "Grows without limit" : "One of even more behaviours";
   }
 
   private String attractor(Basins.Attractor a) {
@@ -362,7 +373,7 @@ final class Findings {
         }
         int a = b.attractor()[r][c];
         int steps = b.steps()[r][c];
-        lines.add(a == Basins.NONE ? "No behaviour in common with others" : attractor(b.attractors().get(a)));
+        lines.add(a == Basins.NONE ? none(b) : attractor(b.attractors().get(a)));
         lines.add(steps == Basins.NONE ? "Does not settle" : "Settles after " + Words.count(steps, "step"));
       }
       case ReturnMap r -> {
