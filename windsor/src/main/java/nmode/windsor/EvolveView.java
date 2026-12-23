@@ -98,6 +98,7 @@ final class EvolveView extends BorderPane {
     table.setPrefHeight(270);
     table.setMinHeight(120);
     pictures.setMinHeight(180);
+    session.toggle = this::toggle;
     session.showWays = () -> view.set(View.WAYS);
 
     var setupForm = new Form(allParameters());

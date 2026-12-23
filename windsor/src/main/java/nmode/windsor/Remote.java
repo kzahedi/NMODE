@@ -20,6 +20,7 @@ import java.util.function.Consumer;
  *   <li>{@code settings <file>}: a new experiment with the settings in this config.json
  *   <li>{@code plan}: opens the plan of the modules in the new experiment
  *   <li>{@code ways}: shows how the individuals of the run move
+ *   <li>{@code continue}: goes on with the evolution of the run, or pauses it
  *   <li>{@code picture <file>}: writes what the window shows as PNG
  * </ul>
  *
@@ -86,6 +87,7 @@ final class Remote {
         }
         case "settings" -> session.like(Path.of(rest));
         case "ways" -> session.showWays.run();
+        case "continue" -> session.toggle.run();
         case "plan" -> session.openPlan.run();
         case "picture" -> picture.accept(Path.of(rest));
         default -> throw new IllegalArgumentException("unknown command");

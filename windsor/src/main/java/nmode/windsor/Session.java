@@ -81,6 +81,8 @@ final class Session implements AutoCloseable {
   Runnable openPlan = () -> {};
   /** Shows how the individuals of the run move. */
   Runnable showWays = () -> {};
+  /** Goes on with the evolution, or pauses it. */
+  Runnable toggle = () -> {};
   final ObjectProperty<Pick> pick = new SimpleObjectProperty<>();
   /** The same with its network. It comes a little later, because the network may have to be read. */
   final ObjectProperty<Picked> picked = new SimpleObjectProperty<>();
