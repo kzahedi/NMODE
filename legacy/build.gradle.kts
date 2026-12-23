@@ -44,6 +44,9 @@ dependencies {
     implementation("com.martiansoftware:jsap:2.1")
     runtimeOnly("crimson:crimson:1.1.3")
 
+    // The new modules, for running them beside the old code.
+    testImplementation(project(":cholsey"))
+
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.launcher)

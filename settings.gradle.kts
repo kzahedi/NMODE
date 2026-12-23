@@ -12,5 +12,6 @@ dependencyResolutionManagement {
     }
 }
 
+include("cholsey")
 include("legacy")
 include("mockup")
