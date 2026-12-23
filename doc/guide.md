@@ -36,7 +36,7 @@ What to change first:
 | `trials` | With more tries, luck counts less and networks hold up better. The time grows with it. |
 | `weightStep`, `weightProbability` | How boldly weights change. Tasks that need strong reactions need larger steps. |
 | `selectionStrength` | High values follow the best network closely. Low values keep variety. |
-| `keepBest` | This many of the best networks always stay, 5 by default, so one lucky network does not replace all others at once. With a high `selectionStrength` it changes little: lower that as well for more variety. |
+| `keepBest` | This many of the best networks always stay, 3 by default, so one lucky network does not replace all others at once. With a high `selectionStrength` it changes little: lower that as well for more variety. |
 | `populationSize` | More variety per generation. The number of networks varies around it, because parents stay. |
 | `sameStarts` | On: everyone in a generation gets the same starts, so the comparison is fair. |
 
@@ -46,7 +46,9 @@ What to change first:
 
 `./gradlew :windsor:run` starts it. It keeps its runs in the folder `NMODE` in your home folder.
 
-**Evolve.** "New experiment" offers the settings of the examples, or choose a task yourself. While it runs, each dot in the plot is one network. Click one: the purple line shows its ancestors, and the card at the bottom left shows its network. Settings on the right can be changed during a run; they count from the next generation, and the run folder keeps a record of it. "Open a run" also opens runs from the command line.
+**Evolve.** "New experiment" offers the settings of the examples, or choose a task yourself. While it runs, each dot in the plot is one network. Click one: the purple line shows its ancestors, and the card at the bottom left shows its network. The line under the name says how far the present generation is: "57/110 tested" means that 57 of 110 networks have been tried. Settings on the right can be changed during a run, also those of the task, such as `steps`, the lifetime of an individual. They count from the next generation, and the run folder keeps a record of it. Only settings that decide on the sensors and motors are fixed. After a change of the task, scores cannot be compared with those before.
+
+"Family tree", above the picture, shows everyone who has children in the next generation, with all ancestors back to the first network. Each network is a line that begins at its parent. Many branches that go far back mean variety; if all come from one line a few generations ago, the search has narrowed down. "Open a run" also opens runs from the command line.
 
 **Run.** Watch the selected network at work. Click a neuron or a connection to change it while it runs, cut a connection, or push the cart. "Undo" takes back one change at a time. The network can be saved, and exported as `.gml` or `.c`.
 
@@ -64,6 +66,18 @@ What to change first:
 | Centrality | which neurons matter for the connections |
 
 Drag a rectangle to zoom in. Click a point to see its values, then "Run it like this" takes them over into Run.
+
+### Control by an assistant
+
+An assistant that knows the Model Context Protocol (MCP), like Claude, can use the window: look at runs, start, pause and continue them, change settings, and take a picture. Everything it does can be seen in the window. For Claude Code, register it once:
+
+```
+claude mcp add --scope user nmode -- <path to nmode> mcp
+```
+
+The path is that of `nmode`, or of `nmode-cli` in the installed program (`NMODE.app/Contents/MacOS/nmode-cli`). Then open the window and ask. The window can be closed and opened again at any time.
+
+The two programs talk over the file `~/.nmode/window.sock`, which only you can use; nothing goes over the network. The environment variable `NMODE_SOCKET` names another file. If two windows are open, the first one is controlled.
 
 ## Tasks
 
@@ -143,7 +157,7 @@ A population tends to become a family: after some generations, everyone descends
 | `youth` | A line that is younger than this many generations competes only with other young ones. A child with a design from another parent begins a new line, because its parts have to get used to each other |
 | `newcomers` | So many children of the very first network come in each generation, each the beginning of a new line |
 
-One half of the offspring is divided equally between the classes and the young ones, the other half goes to the best of all. "Ways of moving", above the picture of a run, shows where everyone in the latest generation is. Other tasks have no traits, so there `ways` changes nothing.
+One half of the offspring is divided equally between the classes and the young ones, the other half goes to the best of all. "Ways of moving", above the picture of a run, shows where everyone in the latest generation is. Other tasks have no traits, so there the picture is missing and `ways` changes nothing.
 
 Every class that has someone in it adds one who is tested again, so a generation can take longer than `populationSize` suggests.
 

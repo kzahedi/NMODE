@@ -5,6 +5,7 @@ import nmode.cholsey.LearningRule;
 import nmode.cholsey.LearningRules;
 import nmode.cholsey.Network;
 import nmode.donnington.Environment;
+import nmode.donnington.Spec;
 import nmode.donnington.Trial;
 import nmode.donnington.Values;
 import java.util.ArrayList;
@@ -36,10 +37,25 @@ public final class Evolution implements AutoCloseable {
     }
   }
 
+  /**
+   * How far the generation is that is being made.
+   *
+   * @param done individuals that have been tested
+   * @param again whether these are the further trials of the better half, after everyone had one
+   */
+  public record Progress(int done, int total, boolean again) {}
+
+  private record Count(AtomicInteger trials, int perIndividual, int total, boolean again) {
+    Count(int perIndividual, int total, boolean again) {
+      this(new AtomicInteger(), perIndividual, total, again);
+    }
+  }
+
   private final int threads;
   private final ExecutorService workers;
   private final ConcurrentLinkedQueue<Environment> idle = new ConcurrentLinkedQueue<>();
   private final LearningRule rule;
+  private volatile Count count;
   private RunConfig config;
   private State state;
   /** Only if somebody needs it. */
@@ -63,7 +79,7 @@ public final class Evolution implements AutoCloseable {
 
   private State start() {
     Values settings = config.evolutionAt(1);
-    Environment environment = config.task().create(config.taskSettings());
+    Environment environment = simulator();
     idle.add(environment);
     Body first = config.network().first(environment.spec(), settings);
     Individual individual = Individual.child(0, -1, -1, 0, 0, first).withOffspring(settings.whole("populationSize"));
@@ -75,7 +91,7 @@ public final class Evolution implements AutoCloseable {
     if (first == null) {
       Environment environment = idle.poll();
       if (environment == null) {
-        environment = config.task().create(config.taskSettings());
+        environment = simulator();
       }
       idle.add(environment);
       first = config.network().first(environment.spec(), config.evolutionAt(1));
@@ -91,9 +107,46 @@ public final class Evolution implements AutoCloseable {
     return state;
   }
 
+  /** With the settings of the generation that is made next or right now. */
+  private Environment simulator() {
+    return config.task().create(config.taskAt(state == null ? 1 : state.generation() + 1));
+  }
+
+  /** Null between two generations. Can be called from any thread. */
+  public Progress progress() {
+    Count now = count;
+    return now == null ? null : new Progress(now.trials().get() / now.perIndividual(), now.total(), now.again());
+  }
+
   /** Changes the settings from the next generation on. */
   public void change(Values settings) {
-    config = config.changed(state.generation() + 1, settings);
+    change(config.taskAt(state.generation() + 1), settings);
+  }
+
+  /**
+   * The same, also for the task. The networks must still fit, so the sensors and motors have to stay. Not while a
+   * generation is being made.
+   */
+  public void change(Values task, Values settings) {
+    int from = state.generation() + 1;
+    if (task.equals(config.taskAt(from))) {
+      config = config.changed(from, settings);
+      return;
+    }
+    Environment old = idle.poll();
+    if (old == null) {
+      old = simulator();
+    }
+    Spec before = old.spec();
+    old.close();
+    closeIdle();
+    Environment now = config.task().create(task);
+    if (!now.spec().equals(before)) {
+      now.close();
+      throw new IllegalArgumentException("With these settings, the task has other sensors or motors. That needs a new run");
+    }
+    idle.add(now);
+    config = config.changed(from, task, settings);
   }
 
   /** Makes one generation. If it is interrupted, the state stays as before. */
@@ -112,7 +165,11 @@ public final class Evolution implements AutoCloseable {
     for (int i = 0; i < settings.whole("newcomers"); i++) {
       everyone.add(Individual.child(id++, 0, -1, number, number, first()));
     }
-    evaluate(everyone, number, settings);
+    try {
+      evaluate(everyone, number, settings);
+    } finally {
+      count = null;
+    }
     everyone.sort(Comparator.comparingDouble(Individual::rank).reversed());
 
     double[] fitness = everyone.stream().mapToDouble(Individual::afterCosts).toArray();
@@ -186,9 +243,14 @@ public final class Evolution implements AutoCloseable {
     int first = settings.on("screening") ? 1 : trials;
     var scores = new double[everyone.size()][trials];
     var traits = new double[everyone.size()][trials][];
+    var everyoneOnce = new Count(first, everyone.size(), false);
+    count = everyoneOnce;
     parallel(
         number, everyone.size() * first,
-        k -> trial(everyone.get(k / first), number, k % first, settings, scores[k / first], traits[k / first]));
+        k -> {
+          trial(everyone.get(k / first), number, k % first, settings, scores[k / first], traits[k / first]);
+          everyoneOnce.trials().incrementAndGet();
+        });
     var fitness = new double[everyone.size()];
     if (first == trials) {
       Arrays.setAll(fitness, i -> together(scores[i], settings));
@@ -201,12 +263,15 @@ public final class Evolution implements AutoCloseable {
               .limit((fitness.length + 1) / 2)
               .mapToInt(i -> i)
               .toArray();
+      var betterAgain = new Count(more, better.length, true);
+      count = betterAgain;
       parallel(
           number, better.length * more,
           k -> {
             int i = better[k / more];
             int t = first + k % more;
             trial(everyone.get(i), number, t, settings, scores[i], traits[i]);
+            betterAgain.trials().incrementAndGet();
           });
       double lowest = Double.POSITIVE_INFINITY;
       var tested = new boolean[fitness.length];
@@ -356,7 +421,7 @@ public final class Evolution implements AutoCloseable {
   private Result trial(Network network, long seed, boolean randomActivity) {
     Environment environment = idle.poll();
     if (environment == null) {
-      environment = config.task().create(config.taskSettings());
+      environment = simulator();
     }
     try {
       Result result;
@@ -364,7 +429,7 @@ public final class Evolution implements AutoCloseable {
         result = Result.of(new Trial(network, environment, seed, randomActivity));
       } catch (RuntimeException e) {
         environment.close();
-        environment = config.task().create(config.taskSettings());
+        environment = simulator();
         result = Result.of(new Trial(network, environment, seed, randomActivity));
       }
       idle.add(environment);

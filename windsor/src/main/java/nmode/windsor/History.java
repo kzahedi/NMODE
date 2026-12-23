@@ -3,8 +3,12 @@ package nmode.windsor;
 import nmode.wallingford.Generation;
 import nmode.wallingford.Individual;
 import nmode.wallingford.RunFolder.Entry;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -67,6 +71,8 @@ final class History {
 
   private int[] parents = new int[256];
   private int[] born = new int[256];
+  /** As of the last generation of each individual. */
+  private float[] fitness = new float[256];
 
   static List<Entry> entries(Generation generation) {
     var all = new ArrayList<Entry>(generation.individuals().size());
@@ -151,9 +157,11 @@ final class History {
       int size = (int) Math.min(Integer.MAX_VALUE - 8, Math.max(id + 1L, parents.length * 3L / 2));
       parents = Arrays.copyOf(parents, size);
       born = Arrays.copyOf(born, size);
+      fitness = Arrays.copyOf(fitness, size);
     }
     parents[id] = (int) e.parent();
     born[id] = e.born();
+    fitness[id] = (float) e.fitness();
   }
 
   private void put(int curve, double value) {
@@ -242,6 +250,70 @@ final class History {
       }
     }
     return way;
+  }
+
+  /**
+   * Someone in the family tree.
+   *
+   * @param last the generation up to which the line is drawn: now, or that of the last child
+   * @param parentRow the place of the parent in the list, or -1
+   */
+  record Relative(long id, int born, int last, double fitness, boolean living, int parentRow) {}
+
+  /** @param everyone in an order in which no line crosses another one */
+  record Family(List<Relative> everyone, int generations) {
+    Family {
+      everyone = List.copyOf(everyone);
+    }
+
+    /** From how many individuals the living ones come that were there so many generations ago. */
+    int linesBefore(int ago) {
+      var found = new HashSet<Integer>();
+      for (int row = 0; row < everyone.size(); row++) {
+        if (everyone.get(row).living()) {
+          int at = row;
+          while (everyone.get(at).born() > Math.max(0, generations - ago) && everyone.get(at).parentRow() >= 0) {
+            at = everyone.get(at).parentRow();
+          }
+          found.add(at);
+        }
+      }
+      return found.size();
+    }
+  }
+
+  /** The ancestors of those who have children in the next generation. */
+  synchronized Family family(List<Entry> now) {
+    var living = new HashSet<Integer>();
+    now.stream().filter(e -> e.offspring() > 0).forEach(e -> living.add(Math.toIntExact(e.id())));
+    var children = new HashMap<Integer, List<Integer>>();
+    var known = new HashSet<Integer>();
+    var roots = new ArrayList<Integer>();
+    for (int id : living) {
+      for (int at = id; known.add(at); at = parents[at]) {
+        int parent = parents[at];
+        if (parent < 0 || parent >= parents.length) {
+          roots.add(at);
+          break;
+        }
+        children.computeIfAbsent(parent, p -> new ArrayList<>()).add(at);
+      }
+    }
+    var all = new ArrayList<Relative>();
+    var waiting = new ArrayDeque<int[]>(); // Someone and the row of the parent.
+    roots.forEach(root -> waiting.push(new int[] {root, -1}));
+    while (!waiting.isEmpty()) {
+      int[] next = waiting.pop();
+      int id = next[0];
+      List<Integer> own = children.getOrDefault(id, new ArrayList<>());
+      // The youngest one comes off the stack first and is next to the parent. Then no line crosses another one.
+      own.sort(Comparator.comparingInt((Integer i) -> born[i]).thenComparing(i -> i));
+      int last = living.contains(id) ? generations : own.isEmpty() ? born[id] : born[own.getLast()];
+      int row = all.size();
+      all.add(new Relative(id, Math.max(0, born[id]), last, fitness[id], living.contains(id), next[1]));
+      own.forEach(child -> waiting.push(new int[] {child, row}));
+    }
+    return new Family(all, generations);
   }
 
   private static Entry find(Slice slice, long id) {

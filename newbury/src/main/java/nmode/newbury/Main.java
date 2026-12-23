@@ -50,6 +50,8 @@ public final class Main {
              --generation <n> --population <n> --index <n> --to <file>
         nmode extract <folder> --id <n> --to <file>
 
+        nmode mcp                            lets an assistant like Claude use the open window
+
       A network is a .json file or an .xml file of the original ISEE.
       """;
 
@@ -77,6 +79,7 @@ public final class Main {
         case "analyse" -> Analyse.analyse(out, rest);
         case "convert" -> Convert.convert(out, rest);
         case "extract" -> Convert.extract(out, rest);
+        case "mcp" -> Mcp.serve(rest);
         default -> throw new UsageException("Unknown command " + args[0] + ". Try: nmode help");
       }
       return 0;

@@ -212,4 +212,18 @@ class EvolutionTest {
       }
     }
   }
+
+  @Test
+  void onlyTheSameRobotCanGoOn() {
+    var pole = nmode.donnington.Tasks.named("pole");
+    var values = new nmode.donnington.Values(pole.parameters(), Map.of("steps", "5"));
+    var config = new RunConfig(1, pole, values, NetworkPlan.STANDARD, EvolutionSettings.standard());
+    try (var evolution = new Evolution(config, 1)) {
+      evolution.change(values.with("steps", "9"), config.evolution());
+      assertEquals("9", evolution.config().taskAt(1).text("steps"));
+      assertThrows(
+          IllegalArgumentException.class, () -> evolution.change(values.with("segments", "2"), config.evolution()));
+      assertEquals("9", evolution.config().taskAt(1).text("steps"));
+    }
+  }
 }

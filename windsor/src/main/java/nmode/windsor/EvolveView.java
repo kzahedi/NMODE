@@ -2,14 +2,24 @@ package nmode.windsor;
 
 import nmode.donnington.Parameter;
 import nmode.donnington.Values;
+import nmode.wallingford.Evolution;
 import nmode.wallingford.EvolutionSettings;
+import nmode.wallingford.RunConfig;
 import nmode.wallingford.RunFolder.Entry;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import java.util.function.Function;
 import javafx.beans.property.SimpleStringProperty;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -20,6 +30,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 /** Evolution: every individual over time, the latest generation, the parameters. Or the form for a new experiment. */
 final class EvolveView extends BorderPane {
@@ -34,18 +45,33 @@ final class EvolveView extends BorderPane {
     FITNESS(History.Measure.FITNESS),
     NEURONS(History.Measure.NEURONS),
     SYNAPSES(History.Measure.SYNAPSES),
-    WAYS(null);
+    WAYS("Ways of moving", "The latest generation. Darker is fitter, and a ring marks the best of each class."),
+    FAMILY("Family tree", "Everyone who has children in the next generation, with all ancestors. Click one to select it.");
 
+    /** Null if it is no curve. */
     final History.Measure measure;
+    final String label;
+    final String hint;
 
     View(History.Measure measure) {
       this.measure = measure;
+      label = measure.label;
+      hint = "Each dot is one individual. Click one to follow its ancestors.";
+    }
+
+    View(String label, String hint) {
+      measure = null;
+      this.label = label;
+      this.hint = hint;
     }
   }
 
   private final Session session;
   private final LineagePlot plot;
   private final WaysPlot ways;
+  private final FamilyPlot family;
+  /** Hidden for tasks that do not say how the robot moves. */
+  private final Node waysButton;
   private final ObjectProperty<View> view = new SimpleObjectProperty<>(View.FITNESS);
   private final Label hint = Ui.label("", "soft");
   private final TableView<Row> table = new TableView<>();
@@ -58,6 +84,10 @@ final class EvolveView extends BorderPane {
   private final Form until =
       new Form(List.of(Parameter.whole("until", "Pauses at this generation", 1, Integer.MAX_VALUE, MORE)));
   private final Form form = new Form(allParameters());
+  /** The settings of the task that can change during the run. Every task has others. */
+  private Form taskForm = new Form(List.of());
+  private String task = "";
+  private final VBox taskSection = new VBox();
   private final Label changes = Ui.label("", "soft");
   private final Button apply = Ui.button("Apply", "main", this::apply);
   private final Button discard = Ui.button("Discard", "plain", this::discard);
@@ -69,23 +99,25 @@ final class EvolveView extends BorderPane {
     this.session = session;
     plot = new LineagePlot(theme, session::pick);
     ways = new WaysPlot(theme, session::pick);
+    family = new FamilyPlot(theme, session::pick);
     buildTable();
     var controls = Ui.row(10, untilField(), one, stop, main);
     controls.setMaxHeight(USE_PREF_SIZE);
     var head = Ui.pair(new VBox(title, facts, Ui.button("New run like this", "link", this::again)), controls);
+    HBox views = Ui.choice(view, v -> v.label, List.of(View.values()));
+    waysButton = views.getChildren().get(View.WAYS.ordinal());
+    waysButton.managedProperty().bind(waysButton.visibleProperty());
     var plotHead =
         Ui.pair(
-            hint, Ui.choice(view, v -> v.measure == null ? "Ways of moving" : v.measure.label, List.of(View.values())));
-    var pictures = new StackPane(plot, ways);
+            hint, views);
+    var pictures = new StackPane(plot, ways, family);
     Runnable look =
         () -> {
           boolean lineage = view.get().measure != null;
           plot.setVisible(lineage);
-          ways.setVisible(!lineage);
-          hint.setText(
-              lineage
-                  ? "Each dot is one individual. Click one to follow its ancestors."
-                  : "The latest generation. Darker is fitter, and a ring marks the best of each class.");
+          ways.setVisible(view.get() == View.WAYS);
+          family.setVisible(view.get() == View.FAMILY);
+          hint.setText(view.get().hint);
           if (lineage) {
             plot.measure.set(view.get().measure);
           }
@@ -98,8 +130,8 @@ final class EvolveView extends BorderPane {
     table.setPrefHeight(270);
     table.setMinHeight(120);
     pictures.setMinHeight(180);
-    session.toggle = this::toggle;
-    session.showWays = () -> view.set(View.WAYS);
+    session.showSettings = this::showSettings;
+    session.showPicture = name -> view.set(View.valueOf(name.toUpperCase(Locale.ROOT)));
 
     var setupForm = new Form(allParameters());
     var modules = new ModulesView(session, theme, () -> session.planning.set(false));
@@ -113,7 +145,7 @@ final class EvolveView extends BorderPane {
     setupForm.changes().addListener((o, a, b) -> count.run());
     count.run();
     var setupPanel = new SettingsPanel(setupForm, Ui.column(8, "foot", different));
-    var runPanel = new SettingsPanel(form, Ui.column(8, "foot", changes, Ui.row(8, apply, discard)));
+    var runPanel = new SettingsPanel(form, taskSection, Ui.column(8, "foot", changes, Ui.row(8, apply, discard)));
 
     setCenter(new StackPane(center, setup, modules));
     var panels = new StackPane(runPanel, setupPanel);
@@ -135,6 +167,10 @@ final class EvolveView extends BorderPane {
     choose.run();
 
     session.news.addListener((o, a, b) -> update());
+    // The rest of the page changes only after a generation.
+    var clock = new Timeline(new KeyFrame(Duration.millis(250), e -> showFacts()));
+    clock.setCycleCount(Animation.INDEFINITE);
+    clock.play();
     session.item.addListener((o, a, b) -> update());
     session.pick.addListener(
         (o, a, b) -> {
@@ -149,7 +185,10 @@ final class EvolveView extends BorderPane {
 
   private void again() {
     if (shown != null) {
-      session.like(shown.config());
+      RunConfig config = shown.config();
+      // As they are now, also if they were changed during the run.
+      session.like(
+          new RunConfig(config.seed(), config.task(), shown.taskSettings(), config.network(), shown.settings()));
     }
   }
 
@@ -207,6 +246,7 @@ final class EvolveView extends BorderPane {
         int next = run.history().generations() + MORE;
         until.field("until").set(Integer.toString(run.until() > 0 ? run.until() : next));
         form.fill(run.settings());
+        showTask(run);
       }
     }
     title.setText(item == null ? "" : item.name);
@@ -222,7 +262,7 @@ final class EvolveView extends BorderPane {
       return;
     }
     RunController.State state = run.state();
-    facts.setText(facts(item, run, state));
+    showFacts();
     showProblem(
         run.problem().isEmpty()
             ? ""
@@ -247,6 +287,24 @@ final class EvolveView extends BorderPane {
     showChanges();
   }
 
+  private void showFacts() {
+    RunItem item = session.item.get();
+    if (item != null && item.run != null && item.run == shown) {
+      facts.setText(facts(item, shown, shown.state()));
+    }
+  }
+
+  /** Like "generation 12 done, now 57/110". */
+  private static String progress(RunController run) {
+    Evolution.Progress now = run.progress();
+    if (now == null) {
+      return "";
+    }
+    String count = now.done() + "/" + now.total();
+    return ". Generation " + (run.history().generations() + 1) + ": "
+        + (now.again() ? "everyone tested, the better half again " + count : count + " tested");
+  }
+
   private static String facts(RunItem item, RunController run, RunController.State state) {
     var text = new StringBuilder(item.group);
     List<Entry> latest = run.latest();
@@ -257,6 +315,7 @@ final class EvolveView extends BorderPane {
       text.append(", ").append(Words.count(latest.size(), "individual"));
       text.append(", best ").append(Words.number(History.fittest(latest).fitness(), 1));
     }
+    text.append(progress(run));
     return switch (state) {
       case PAUSING -> text + ". Pauses after this generation";
       case STOPPING -> text + ". Stopping";
@@ -275,7 +334,15 @@ final class EvolveView extends BorderPane {
       Session.Pick pick = session.pick.get();
       Entry chosen = pick != null && pick.item() == session.item.get() ? pick.entry() : null;
       plot.show(shown.history(), chosen);
-      ways.show(shown.latest(), shown.config().task().traits(), shown.settings().whole("ways"), chosen);
+      if (view.get() == View.FAMILY) {
+        family.show(shown.history(), shown.latest(), chosen);
+      }
+      List<String> traits = shown.config().task().traits();
+      waysButton.setVisible(!traits.isEmpty());
+      if (traits.isEmpty() && view.get() == View.WAYS) {
+        view.set(View.FITNESS);
+      }
+      ways.show(shown.latest(), traits, shown.settings().whole("ways"), chosen);
     }
   }
 
@@ -341,8 +408,8 @@ final class EvolveView extends BorderPane {
   }
 
   private void showChanges() {
-    int wrong = form.problems().get();
-    int count = form.changes().get();
+    int wrong = form.problems().get() + taskForm.problems().get();
+    int count = form.changes().get() + taskForm.changes().get();
     apply.setDisable(count == 0 || wrong > 0);
     discard.setDisable(count == 0);
     if (wrong > 0) {
@@ -361,13 +428,59 @@ final class EvolveView extends BorderPane {
     Values values = form.values();
     shown.change(values);
     form.fill(values);
+    if (taskForm.changes().get() > 0) {
+      Values ofTask = with(shown.taskSettings(), taskForm);
+      shown.changeTask(ofTask);
+      fill(taskForm, ofTask);
+    }
     showChanges();
     session.say("The new parameters count from the next generation on");
+  }
+
+  /** What was typed but not applied stays. */
+  private void showSettings() {
+    if (shown != null) {
+      form.refill(shown.settings());
+      taskForm.refill(some(taskForm, shown.taskSettings()));
+      showChanges();
+    }
+  }
+
+  private void showTask(RunController run) {
+    if (!task.equals(run.config().task().name())) {
+      task = run.config().task().name();
+      taskForm = new Form(run.config().task().changeable());
+      taskForm.changes().addListener((o, a, b) -> showChanges());
+      taskForm.problems().addListener((o, a, b) -> showChanges());
+      taskSection.getChildren().setAll(
+          new Section("Task", new SimpleBooleanProperty(true), new FormView(taskForm.fields())));
+    }
+    fill(taskForm, run.taskSettings());
+  }
+
+  private static void fill(Form form, Values all) {
+    form.fill(some(form, all));
+  }
+
+  /** Only those that are in the form. */
+  private static Values some(Form form, Values all) {
+    var values = new HashMap<String, String>();
+    form.fields().forEach(f -> values.put(f.parameter.name(), all.text(f.parameter.name())));
+    return new Values(form.fields().stream().map(f -> f.parameter).toList(), values);
+  }
+
+  private static Values with(Values all, Form form) {
+    Values now = all;
+    for (Map.Entry<String, String> each : form.values().asMap().entrySet()) {
+      now = now.with(each.getKey(), each.getValue());
+    }
+    return now;
   }
 
   private void discard() {
     if (shown != null) {
       form.fill(shown.settings());
+      fill(taskForm, shown.taskSettings());
       showChanges();
     }
   }

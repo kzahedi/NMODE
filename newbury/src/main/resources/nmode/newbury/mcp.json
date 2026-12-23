@@ -1,0 +1,421 @@
+{
+ "instructions": "Controls the window of NMODE, which evolves neural networks for simulated robots. The person starts the window; if it is not open, ask them to open it. Everything done here can be seen in the window. Call status first. Evolution takes long: start or change something, tell the person, and look again later instead of asking all the time.",
+ "tools": [
+  {
+   "name": "status",
+   "description": "What the window shows: the selected run, all runs in the list with their state, and how far the present generation is.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "run_info",
+   "description": "Progress of a run: the best and mean fitness of the last generations, the individuals with the best average over several generations, and the best of the latest one. Trust averageFitness with generationsTested of 4 or more; a single fitness can be luck.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     },
+     "generations": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "How many of the last generations (10)"
+     },
+     "best": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "How many individuals (5)"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "settings",
+   "description": "All settings of a run with present value, standard, range and explanation, and whether they can change during the run.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "open_run",
+   "description": "Adds a run to the list and selects it, or adds all runs in a folder.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "folder": {
+      "type": "string",
+      "description": "Full path"
+     }
+    },
+    "required": [
+     "folder"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "select_run",
+   "description": "Selects a run in the list.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "run"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "new_run",
+   "description": "Makes a new run and starts it. Without a folder or name it becomes run-<n> in the folder for new runs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "config": {
+      "type": "string",
+      "description": "Full path of a file with settings like config.json. Either this or like"
+     },
+     "like": {
+      "type": "string",
+      "description": "Name of a run in the list whose present settings are taken. Either this or config"
+     },
+     "settings": {
+      "type": "object",
+      "description": "Names and values, for example {\"weightStep\": 0.1, \"steps\": 1000}",
+      "additionalProperties": {
+       "type": [
+        "string",
+        "number",
+        "boolean"
+       ]
+      }
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "plan": {
+      "type": "string",
+      "description": "Full path of a plan of modules that replaces the network settings"
+     },
+     "beginWithBestOf": {
+      "type": "string",
+      "description": "Name of a run in the list. Evolution begins with its best network and not from nothing"
+     },
+     "name": {
+      "type": "string",
+      "description": "Name of the new folder in the folder for new runs"
+     },
+     "folder": {
+      "type": "string",
+      "description": "Full path of the new folder, instead of name"
+     },
+     "generations": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Pauses after this many (200)"
+     },
+     "threads": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Simulators at the same time. With YARS, each one is a YARS"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "fill_form",
+   "description": "Fills in the form for a new experiment without starting it, so that the person can look at it and press Start.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "config": {
+      "type": "string",
+      "description": "Full path of a file with settings like config.json. Either this or like"
+     },
+     "like": {
+      "type": "string",
+      "description": "Name of a run in the list whose present settings are taken. Either this or config"
+     },
+     "settings": {
+      "type": "object",
+      "description": "Names and values, for example {\"weightStep\": 0.1, \"steps\": 1000}",
+      "additionalProperties": {
+       "type": [
+        "string",
+        "number",
+        "boolean"
+       ]
+      }
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "plan": {
+      "type": "string",
+      "description": "Full path of a plan of modules that replaces the network settings"
+     },
+     "beginWithBestOf": {
+      "type": "string",
+      "description": "Name of a run in the list. Evolution begins with its best network and not from nothing"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "continue",
+   "description": "Starts or continues the evolution of a run. If it is running, only the generation at which it pauses changes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     },
+     "until": {
+      "type": "integer",
+      "description": "Pauses at this generation"
+     },
+     "generations": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Or: this many more"
+     },
+     "threads": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Simulators at the same time. With YARS, each one is a YARS. Only while the run is stopped"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "pause",
+   "description": "Pauses the evolution after the present generation. The simulators stay open.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "stop",
+   "description": "Ends the evolution at once and closes its simulators. The present generation is lost, all earlier ones stay, and it can continue later.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "change_settings",
+   "description": "Changes settings of a run from the next generation on, also those of the task, such as the lifetime (steps) or the score. Scores before and after a change of the task cannot be compared.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     },
+     "settings": {
+      "type": "object",
+      "description": "Names and values, for example {\"weightStep\": 0.1, \"steps\": 1000}",
+      "additionalProperties": {
+       "type": [
+        "string",
+        "number",
+        "boolean"
+       ]
+      }
+     }
+    },
+    "required": [
+     "settings"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "show",
+   "description": "Shows a part of the window. run and analyse open the best or the given individual there; run starts one more simulator.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "view": {
+      "type": "string",
+      "enum": [
+       "evolve",
+       "run",
+       "analyse"
+      ]
+     },
+     "picture": {
+      "type": "string",
+      "enum": [
+       "fitness",
+       "neurons",
+       "synapses",
+       "ways",
+       "family"
+      ],
+      "description": "Which picture in evolve"
+     },
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     },
+     "individual": {
+      "type": "integer",
+      "description": "Someone in the latest generation"
+     }
+    },
+    "required": [
+     "view"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "save_network",
+   "description": "Writes the network of the best or the given individual to a new file: .json, .gml or .c",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "run": {
+      "type": "string",
+      "description": "Name or folder of a run in the list. Without it: the selected run"
+     },
+     "individual": {
+      "type": "integer"
+     },
+     "file": {
+      "type": "string",
+      "description": "Full path"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "picture",
+   "description": "A picture of the window as it is now.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  }
+ ]
+}

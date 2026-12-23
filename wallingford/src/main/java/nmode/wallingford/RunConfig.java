@@ -13,8 +13,12 @@ import java.util.List;
 public record RunConfig(
     long seed, Task task, Values taskSettings, NetworkPlan network, Values evolution, List<Change> changes) {
 
-  /** New settings from this generation on. */
-  public record Change(int fromGeneration, Values evolution) {}
+  /**
+   * New settings from this generation on.
+   *
+   * @param task null if those of the task stay as they were
+   */
+  public record Change(int fromGeneration, Values task, Values evolution) {}
 
   public RunConfig {
     changes = List.copyOf(changes);
@@ -35,10 +39,26 @@ public record RunConfig(
     return now;
   }
 
+  /** The settings of the task that hold in this generation. */
+  public Values taskAt(int generation) {
+    Values now = taskSettings;
+    for (Change change : changes) {
+      if (change.fromGeneration() <= generation && change.task() != null) {
+        now = change.task();
+      }
+    }
+    return now;
+  }
+
   RunConfig changed(int fromGeneration, Values settings) {
+    return changed(fromGeneration, taskAt(fromGeneration), settings);
+  }
+
+  RunConfig changed(int fromGeneration, Values forTask, Values settings) {
     var all = new ArrayList<>(changes);
     all.removeIf(c -> c.fromGeneration() >= fromGeneration);
-    all.add(new Change(fromGeneration, settings));
+    var before = new RunConfig(seed, task, taskSettings, network, evolution, all);
+    all.add(new Change(fromGeneration, forTask.equals(before.taskAt(fromGeneration)) ? null : forTask, settings));
     return new RunConfig(seed, task, taskSettings, network, evolution, all);
   }
 }

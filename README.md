@@ -24,6 +24,8 @@ newbury/build/install/nmode/bin/nmode run my-pole --config examples/pole-1.json 
 newbury/build/install/nmode/bin/nmode help
 ```
 
+`nmode mcp` lets an assistant like Claude use the open window, see [Control by an assistant](doc/guide.md#control-by-an-assistant).
+
 Both write the same run folders, so a run that was started in one can go on in the other.
 
 - [Tutorial](doc/tutorial.md): from a pole to a walking robot

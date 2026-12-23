@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -79,10 +80,10 @@ final class Session implements AutoCloseable {
   final BooleanProperty planning = new SimpleBooleanProperty();
   /** Opens the plan of the new experiment. */
   Runnable openPlan = () -> {};
-  /** Shows how the individuals of the run move. */
-  Runnable showWays = () -> {};
-  /** Goes on with the evolution, or pauses it. */
-  Runnable toggle = () -> {};
+  /** Chooses the picture of the run: fitness, neurons, synapses, ways or family. Fails with another word. */
+  Consumer<String> showPicture = name -> {};
+  /** Shows new settings of the run that were not typed into the window. */
+  Runnable showSettings = () -> {};
   final ObjectProperty<Pick> pick = new SimpleObjectProperty<>();
   /** The same with its network. It comes a little later, because the network may have to be read. */
   final ObjectProperty<Picked> picked = new SimpleObjectProperty<>();
@@ -158,8 +159,14 @@ final class Session implements AutoCloseable {
 
   /** Fills the list with the runs in the folder and selects the last one. */
   void findRuns() {
+    findRuns(folder);
+  }
+
+  /** The same with another folder. Gives how many runs are in it. */
+  CompletableFuture<Integer> findRuns(Path in) {
+    var done = new CompletableFuture<Integer>();
     away(
-        () -> RunItem.in(folder, tasks),
+        () -> RunItem.in(in, tasks),
         found -> {
           for (RunItem each : found) {
             if (known(each.path) == null) {
@@ -169,8 +176,13 @@ final class Session implements AutoCloseable {
           if (item.get() == null && !items.isEmpty()) {
             select(items.getLast());
           }
+          done.complete(found.size());
         },
-        this::say);
+        problem -> {
+          say(problem);
+          done.completeExceptionally(new IllegalArgumentException(problem));
+        });
+    return done;
   }
 
   /** Shows what other programs have added to the open runs. Call it now and then. */
@@ -200,46 +212,69 @@ final class Session implements AutoCloseable {
   }
 
   /** Adds a run from anywhere. */
-  void openRun(Path path) {
+  CompletableFuture<RunItem> openRun(Path path) {
     RunItem there = known(path);
     if (there != null) {
-      select(there);
-      return;
+      return select(there);
     }
+    var done = new CompletableFuture<RunItem>();
     away(
         () -> RunItem.read(path, tasks),
         found -> {
           items.add(found);
-          select(found);
+          select(found).whenComplete((item, e) -> finish(done, item, e));
         },
-        this::say);
+        problem -> {
+          say(problem);
+          done.completeExceptionally(new IllegalArgumentException(problem));
+        });
+    return done;
   }
 
-  void select(RunItem next) {
+  private static <T> void finish(CompletableFuture<T> future, T result, Throwable problem) {
+    if (problem == null) {
+      future.complete(result);
+    } else {
+      future.completeExceptionally(problem);
+    }
+  }
+
+  CompletableFuture<RunItem> select(RunItem next) {
     setup.set(false);
     pinned = false;
     item.set(next);
     follow.set(true);
-    if (next.run != null) {
-      followBest();
-      changed();
-      return;
+    return load(next)
+        .whenComplete(
+            (there, e) -> {
+              if (e == null) {
+                followBest();
+              }
+              changed();
+            });
+  }
+
+  /** Reads a run in the list if that has not happened yet, without selecting it. */
+  CompletableFuture<RunItem> load(RunItem item) {
+    if (item.run != null) {
+      return CompletableFuture.completedFuture(item);
     }
+    var done = new CompletableFuture<RunItem>();
     away(
-        () -> RunController.open(next.path, tasks),
+        () -> RunController.open(item.path, tasks),
         run -> {
-          if (next.run != null) {
-            run.close(); // Selected twice before it was there.
+          if (item.run != null) {
+            run.close(); // Asked for twice before it was there.
           } else {
-            use(next, run);
+            use(item, run);
           }
-          followBest();
-          changed();
+          done.complete(item);
         },
         problem -> {
-          next.problem = problem;
-          changed();
+          item.problem = problem;
+          done.completeExceptionally(new IllegalArgumentException(problem));
         });
+    return done;
   }
 
   private void use(RunItem of, RunController run) {
@@ -248,8 +283,9 @@ final class Session implements AutoCloseable {
   }
 
   /** Makes a new run and starts it. */
-  void create(Path path, RunConfig config, int until, Consumer<String> failed) {
+  CompletableFuture<RunItem> create(Path path, RunConfig config, int until, Consumer<String> failed) {
     int with = threads;
+    var done = new CompletableFuture<RunItem>();
     starting.set(true);
     away(
         () -> RunController.create(path, config, tasks, with),
@@ -260,11 +296,14 @@ final class Session implements AutoCloseable {
           run.start(until, with);
           items.add(next);
           select(next);
+          done.complete(next);
         },
         problem -> {
           starting.set(false);
           failed.accept(problem);
+          done.completeExceptionally(new IllegalArgumentException(problem));
         });
+    return done;
   }
 
   /** The sensors and motors of a robot. The simulator has to start for that. */
@@ -297,9 +336,13 @@ final class Session implements AutoCloseable {
     template.set(config);
   }
 
-  /** The same with the settings in a file. */
-  void like(Path file) {
-    away(() -> RunFolder.readConfig(Files.readString(file), file.toString(), tasks), this::like, this::say);
+  /** The settings in a file like {@code config.json}. */
+  CompletableFuture<RunConfig> settingsIn(Path file) {
+    var done = new CompletableFuture<RunConfig>();
+    away(
+        () -> RunFolder.readConfig(Files.readString(file), file.toString(), tasks), done::complete,
+        problem -> done.completeExceptionally(new IllegalArgumentException(problem)));
+    return done;
   }
 
   /** The selected run if it is open, or null. */
@@ -375,7 +418,7 @@ final class Session implements AutoCloseable {
                 + entry.generation(),
             there.genome(),
             config.task(),
-            config.taskSettings(),
+            config.taskAt(entry.generation()),
             config.evolutionAt(entry.generation()).on("randomActivity"),
             Evolution.trialSeed(config, entry.generation(), entry.id(), 0),
             "as in generation " + entry.generation()));

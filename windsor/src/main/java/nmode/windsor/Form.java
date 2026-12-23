@@ -99,6 +99,14 @@ final class Form {
     }
   }
 
+  /** The same, but what someone has typed since the last time stays. */
+  void refill(Values values) {
+    var typed = new LinkedHashMap<Field, String>();
+    fields.values().stream().filter(f -> f.changed.get()).forEach(f -> typed.put(f, f.text.get()));
+    fill(values);
+    typed.forEach((field, text) -> field.text.set(text));
+  }
+
   /** Types these values, as a person would. */
   void type(Values values) {
     fields.values().forEach(f -> f.set(values.text(f.parameter.name())));

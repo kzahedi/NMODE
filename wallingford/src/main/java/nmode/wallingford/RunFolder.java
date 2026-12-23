@@ -457,6 +457,9 @@ public final class RunFolder implements AutoCloseable {
     for (RunConfig.Change change : config.changes()) {
       ObjectNode node = changes.addObject();
       node.put("fromGeneration", change.fromGeneration());
+      if (change.task() != null) {
+        node.set("task", settings(change.task()));
+      }
       node.set("evolution", settings(change.evolution()));
     }
     try {
@@ -492,7 +495,9 @@ public final class RunFolder implements AutoCloseable {
       for (JsonNode change : root.path("changes")) {
         changes.add(
             new RunConfig.Change(
-                change.path("fromGeneration").asInt(), EvolutionSettings.of(map(change.path("evolution")))));
+                change.path("fromGeneration").asInt(),
+                change.hasNonNull("task") ? new Values(task.parameters(), map(change.get("task"))) : null,
+                EvolutionSettings.of(map(change.path("evolution")))));
       }
       return new RunConfig(
           root.path("seed").asLong(1),

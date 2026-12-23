@@ -37,7 +37,7 @@ final class Replay {
       long id = arguments.whole("id", -1);
       genome = id < 0 ? Convert.read(from.resolve("best.json")) : run.genome(id);
       task = config.task();
-      settings.putAll(config.taskSettings().asMap());
+      settings.putAll(config.taskAt(Integer.MAX_VALUE).asMap());
       randomActivity = config.evolution().on("randomActivity");
     } else {
       String name = arguments.text("task", null);

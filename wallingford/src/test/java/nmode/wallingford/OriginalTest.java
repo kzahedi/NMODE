@@ -57,6 +57,14 @@ class OriginalTest {
     assertTrue(mutationDifferences(1, Map.of("connectivity", "0.25")).contains("neurons"));
   }
 
+  /** How often weights and biases changed in the original. */
+  private static Map<String, String> likeThen(Map<String, String> settings) {
+    var all = new HashMap<>(settings);
+    all.putIfAbsent("weightProbability", "0.9");
+    all.putIfAbsent("biasProbability", "0.4");
+    return all;
+  }
+
   private static List<String> mutationDifferences(int seed, Map<String, String> settings) throws Exception {
     // The same parents as in the recording.
     var parentRandom = new Random(77);
@@ -64,7 +72,7 @@ class OriginalTest {
     for (int i = 0; i < PARENTS; i++) {
       parents.add(parent(parentRandom, i % 4));
     }
-    var mutation = new Mutation(EvolutionSettings.of(settings));
+    var mutation = new Mutation(EvolutionSettings.of(likeThen(settings)));
     var random = new Random(seed);
     var now = new Samples();
     for (int i = 0; i < 5000; i++) {
@@ -174,7 +182,7 @@ class OriginalTest {
   }
 
   private static Samples runs(Map<String, String> settings) throws Exception {
-    var all = new HashMap<>(settings);
+    var all = new HashMap<>(likeThen(settings));
     all.put("sameStarts", "false");
     // Only one of the best stayed.
     all.putIfAbsent("keepBest", "1");

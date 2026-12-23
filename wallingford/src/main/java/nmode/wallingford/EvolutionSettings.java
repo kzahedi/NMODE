@@ -53,7 +53,7 @@ public final class EvolutionSettings {
         List.of(
             whole("populationSize", "New individuals per generation, on average", 1, 1_000_000, 50),
             number("selectionStrength", "0: everyone has equally many offspring. High: only the best", 0, 100, 0.55),
-            whole("keepBest", "This many of the best always stay", 0, 1_000_000, 5)));
+            whole("keepBest", "This many of the best always stay", 0, 1_000_000, 3)));
     groups.put(
         DIVERSITY,
         List.of(
@@ -63,10 +63,10 @@ public final class EvolutionSettings {
     groups.put(
         MUTATION,
         List.of(
-            number("weightProbability", "How often a weight changes", 0, 1, 0.9),
+            number("weightProbability", "How often a weight changes", 0, 1, 0.3),
             number("weightStep", "How far a weight moves, and how large new weights are", 0, 100, 0.2),
             number("weightLimit", "No weight moves beyond this", 0, 1000, 20),
-            number("biasProbability", "How often a bias changes", 0, 1, 0.4),
+            number("biasProbability", "How often a bias changes", 0, 1, 0.1),
             number("biasStep", "How far a bias moves", 0, 100, 0.3),
             number("biasLimit", "No bias moves beyond this", 0, 1000, 10),
             number("kappaProbability", "How often the decay of a neuron changes", 0, 1, 0),

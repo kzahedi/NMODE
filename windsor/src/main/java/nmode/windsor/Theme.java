@@ -51,7 +51,7 @@ final class Theme {
           Color.web("#A1B0B5"), Color.web("#5F7078"), Color.web("#E06A35"), Color.web("#4C9FE0"),
           Color.web("#CB80BF"));
 
-  final BooleanProperty dark = new SimpleBooleanProperty(false);
+  final BooleanProperty dark = new SimpleBooleanProperty(true);
 
   Palette now() {
     return dark.get() ? NIGHT : LIGHT;

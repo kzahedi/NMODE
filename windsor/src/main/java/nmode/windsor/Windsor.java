@@ -2,6 +2,7 @@ package nmode.windsor;
 
 import nmode.cholsey.Genome;
 import nmode.donnington.Tasks;
+import nmode.wallingford.WindowSocket;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -10,6 +11,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
@@ -31,7 +33,6 @@ import javafx.stage.DirectoryChooser;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.util.Duration;
-import javax.imageio.ImageIO;
 
 /**
  * The window of NMODE.
@@ -39,7 +40,6 @@ import javax.imageio.ImageIO;
  * <ul>
  *   <li>{@code --runs=<folder>}: where new runs are written, normally NMODE in the home folder
  *   <li>{@code --threads=<n>}: for the evolution, normally one less than there are cores
- *   <li>{@code --control=<file>}: does what another program writes into this file, see {@link Remote}
  *   <li>{@code --pictures=<folder>}: writes pictures of a short real evolution and ends, without a visible window
  * </ul>
  */
@@ -48,6 +48,8 @@ public final class Windsor extends Application {
   private final Theme theme = new Theme();
   private final Map<Session.Mode, Node> views = new EnumMap<>(Session.Mode.class);
   private Session session;
+  /** Null if it could not be opened. */
+  private Door door;
   private EvolveView evolve;
   private RunView run;
   private AnalyseView analyse;
@@ -102,12 +104,16 @@ public final class Windsor extends Application {
     stage.show();
     session.findRuns();
     every(2, session::look);
-    if (options.get("control") != null) {
-      try {
-        every(0.3, new Remote(Path.of(options.get("control")), session, file -> picture(scene, file))::look);
-      } catch (IOException e) {
-        session.say(Words.problem(e));
-      }
+    var commands = new Commands(session, () -> Pictures.copy(scene.snapshot(null)));
+    try {
+      door =
+          new Door(
+              WindowSocket.path(),
+              (what, with) ->
+                  CompletableFuture.supplyAsync(() -> commands.obey(what, with), Platform::runLater)
+                      .thenCompose(answer -> answer));
+    } catch (IOException | RuntimeException e) {
+      session.say(Words.problem(e));
     }
   }
 
@@ -115,17 +121,6 @@ public final class Windsor extends Application {
     var clock = new Timeline(new KeyFrame(Duration.seconds(seconds), e -> action.run()));
     clock.setCycleCount(Animation.INDEFINITE);
     clock.play();
-  }
-
-  private void picture(Scene scene, Path file) {
-    var picture = Pictures.copy(scene.snapshot(null));
-    session.save(
-        file,
-        to -> {
-          if (!ImageIO.write(picture, "png", to.toFile())) {
-            throw new IOException("no PNG");
-          }
-        });
   }
 
   private static int threads(String wanted) {
@@ -138,6 +133,9 @@ public final class Windsor extends Application {
   /** Called after the window has closed, however that happened. Waits for the last files of the evolutions. */
   @Override
   public void stop() {
+    if (door != null) {
+      door.close();
+    }
     if (session != null) {
       session.close();
     }

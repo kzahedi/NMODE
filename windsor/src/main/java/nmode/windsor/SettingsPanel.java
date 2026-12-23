@@ -8,7 +8,15 @@ import javafx.scene.layout.BorderPane;
 /** The settings of the evolution at the right side, in groups that open and close. */
 final class SettingsPanel extends BorderPane {
   SettingsPanel(Form form, Node foot) {
+    this(form, null, foot);
+  }
+
+  /** @param first stands above the groups, or null */
+  SettingsPanel(Form form, Node first, Node foot) {
     var list = Ui.column(16, "inspector", Ui.label("Parameters", "heading"));
+    if (first != null) {
+      list.getChildren().add(first);
+    }
     EvolutionSettings.byGroup()
         .forEach(
             (group, parameters) -> {

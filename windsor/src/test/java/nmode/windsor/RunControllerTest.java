@@ -176,6 +176,26 @@ class RunControllerTest {
   }
 
   @Test
+  void settingsOfTheTaskCanChangeAsWell() throws Exception {
+    try (RunController run = create("run")) {
+      runTo(run, 2);
+      run.changeTask(run.taskSettings().with("steps", "7"));
+      assertEquals("7", run.taskSettings().text("steps"));
+      runTo(run, 4);
+      assertEquals("20", run.config().taskAt(2).text("steps"));
+      assertEquals("7", run.config().taskAt(3).text("steps"));
+      run.change(run.settings().with("populationSize", "60"));
+      runTo(run, 5);
+      assertEquals("7", run.config().taskAt(5).text("steps"));
+    }
+    try (RunController again = open("run")) {
+      assertEquals("7", again.taskSettings().text("steps"));
+      assertEquals("20", again.config().taskSettings().text("steps"));
+      runTo(again, 6);
+    }
+  }
+
+  @Test
   void changeWhileStoppedCountsWhenItGoesOn() throws Exception {
     create("run").close();
     try (RunController run = open("run")) {

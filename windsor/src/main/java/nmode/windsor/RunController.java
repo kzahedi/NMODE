@@ -48,12 +48,15 @@ final class RunController implements AutoCloseable {
   private volatile Generation generation;
 
   private volatile Runnable listener = () -> {};
+  /** While it is in memory. */
+  private volatile Evolution evolving;
 
   // Guarded by this.
   private State state = State.STOPPED;
   private String problem = "";
   private int until;
   private Values wanted;
+  private Values wantedTask;
   private Evolution ready;
   private Thread worker;
   /** The worker while it makes a generation. It must not be interrupted while it writes files. */
@@ -214,6 +217,21 @@ final class RunController implements AutoCloseable {
     listener.run();
   }
 
+  /** The same for the task. */
+  void changeTask(Values settings) {
+    synchronized (this) {
+      wantedTask = settings;
+    }
+    listener.run();
+  }
+
+  /** The settings of the task for the next generation. */
+  Values taskSettings() {
+    synchronized (this) {
+      return wantedTask != null ? wantedTask : config.taskAt(history.generations() + 1);
+    }
+  }
+
   /** The settings for the next generation. */
   Values settings() {
     synchronized (this) {
@@ -224,6 +242,7 @@ final class RunController implements AutoCloseable {
   private void work(int threads) {
     Throwable failure = null;
     try (Evolution evolution = evolution(threads)) {
+      evolving = evolution;
       while (next(evolution)) {
         Generation made;
         try {
@@ -247,6 +266,7 @@ final class RunController implements AutoCloseable {
     } catch (Throwable e) {
       failure = e;
     }
+    evolving = null;
     release();
     synchronized (this) {
       worker = null;
@@ -291,6 +311,32 @@ final class RunController implements AutoCloseable {
     }
   }
 
+  /** Not under the lock of this, because simulators may have to start. */
+  private void applyChanges(Evolution evolution) {
+    int following = evolution.state().generation() + 1;
+    Values oldTask = evolution.config().taskAt(following);
+    Values old = evolution.config().evolutionAt(following);
+    Values task;
+    Values settings;
+    synchronized (this) {
+      task = wantedTask;
+      settings = wanted;
+    }
+    try {
+      boolean changed = task != null && !task.equals(oldTask) || settings != null && !settings.equals(old);
+      if (changed) {
+        evolution.change(task != null ? task : oldTask, settings != null ? settings : old);
+      }
+    } finally {
+      synchronized (this) {
+        config = evolution.config();
+        // Someone may have changed them again in the meantime.
+        wantedTask = wantedTask == task ? null : wantedTask;
+        wanted = wanted == settings ? null : wanted;
+      }
+    }
+  }
+
   /** Waits while the run is paused. Returns whether to make another generation. */
   private boolean next(Evolution evolution) throws InterruptedException {
     synchronized (this) {
@@ -305,15 +351,11 @@ final class RunController implements AutoCloseable {
       while (state == State.PAUSED) {
         wait();
       }
+    }
+    applyChanges(evolution);
+    synchronized (this) {
       if (state == State.STOPPING) {
         return false;
-      }
-      if (wanted != null) {
-        if (!wanted.equals(evolution.config().evolutionAt(evolution.state().generation() + 1))) {
-          evolution.change(wanted);
-        }
-        config = evolution.config();
-        wanted = null;
       }
       evaluating = Thread.currentThread();
       return true;
@@ -323,6 +365,12 @@ final class RunController implements AutoCloseable {
   /** Whether another program evolves this run, as of the last {@link #look}. */
   boolean elsewhere() {
     return elsewhere;
+  }
+
+  /** How far the present generation is, or null if none is being made here. */
+  Evolution.Progress progress() {
+    Evolution now = evolving;
+    return now == null ? null : now.progress();
   }
 
   synchronized State state() {

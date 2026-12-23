@@ -2,6 +2,7 @@ package nmode.wallingford;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -144,6 +145,7 @@ class RunFolderTest {
     RunConfig read = RunFolder.readConfig(RunFolder.configText(config), "test", n -> new Follow());
     assertEquals(config.evolution(), read.evolution());
     assertEquals(config.changes(), read.changes());
+    assertNull(read.changes().getFirst().task());
     assertEquals(config.taskSettings(), read.taskSettings());
     assertEquals(config.network(), read.network());
     assertEquals(config.seed(), read.seed());
