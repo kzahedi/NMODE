@@ -17,3 +17,8 @@ application {
     mainModule = "isee.newbury"
     mainClass = "isee.newbury.Main"
 }
+
+tasks.test {
+    // The tests run the examples.
+    inputs.dir(rootProject.layout.projectDirectory.dir("examples")).withPathSensitivity(PathSensitivity.RELATIVE)
+}

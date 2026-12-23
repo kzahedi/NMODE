@@ -1,6 +1,6 @@
 # Tutorial: from a pole to a robot
 
-You need about half an hour and Java 25. All commands are typed in the folder of ISEE. Your numbers will differ from the ones here only if you use another seed: the same settings and the same seed always give the same networks, on any number of processors.
+You need Java 25. All commands are typed in the folder of ISEE. Your numbers will differ from the ones here only if you use another seed: the same settings and the same seed always give the same networks, on any number of processors.
 
 Build the command line once:
 
@@ -55,7 +55,7 @@ isee run two-b --config examples/pole-2-no-speeds.json --target 98.5
 isee run three --config examples/pole-3.json --target 96.5
 ```
 
-What to expect, from ten runs each with seeds 1 to 10, on one processor core of an Apple M-series computer:
+What to expect, from ten runs each with seeds 1 to 10, on one processor core of an Apple M4:
 
 | Task | Runs that reached the goal | Generations: fewest, median, most | Seconds: median, most | Of 200 new starts, the best network keeps up: fewest, median |
 |---|---|---|---|---|
