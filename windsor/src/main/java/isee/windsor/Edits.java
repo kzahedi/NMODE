@@ -37,6 +37,13 @@ final class Edits {
     change("weight " + synapse, now.withSynapse(synapse, now.synapses().get(synapse).withStrength(value)));
   }
 
+  /** Several values at once, as one change. The network must have the same structure. */
+  void all(Genome next) {
+    done();
+    change("several", next);
+    done();
+  }
+
   private void change(String what, Genome next) {
     if (next.equals(now)) {
       return;

@@ -136,6 +136,17 @@ final class Form {
     return false;
   }
 
+  /** Marks a field for a mistake that shows only together with another one, until something is typed. */
+  void mark(String name, String problem) {
+    field(name).problem.set(problem);
+    count();
+  }
+
+  /** Looks at every field again, so that old marks go. */
+  void check() {
+    fields.values().forEach(Field::check);
+  }
+
   private void count() {
     changes.set((int) fields.values().stream().filter(f -> f.changed.get()).count());
     problems.set((int) fields.values().stream().filter(f -> !f.problem.get().isEmpty()).count());

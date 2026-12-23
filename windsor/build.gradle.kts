@@ -13,6 +13,7 @@ val platform = when {
 }
 
 dependencies {
+    implementation(project(":brightwell"))
     implementation(project(":cholsey"))
     implementation(project(":reading"))
     implementation(project(":donnington"))
