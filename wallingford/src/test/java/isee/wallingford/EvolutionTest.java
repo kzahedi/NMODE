@@ -120,6 +120,10 @@ class EvolutionTest {
         assertThrows(
             IllegalStateException.class, () -> run(config(broken, 5, NetworkPlan.STANDARD, SMALL_COSTS), 3, 1));
     assertTrue(e.getMessage().contains("simulator crashed"));
+    // The error does not wait for the other threads, so they may still be closing theirs.
+    for (int i = 0; i < 1000 && broken.created.get() != broken.closed.get(); i++) {
+      Thread.sleep(10);
+    }
     assertEquals(broken.created.get(), broken.closed.get());
   }
 
