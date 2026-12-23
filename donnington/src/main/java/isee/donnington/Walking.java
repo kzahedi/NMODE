@@ -19,6 +19,8 @@ final class Walking {
   private static final double ROUGH = 0.3;
   /** Of the body, up and down in m/s: with this the calmness is one half. */
   private static final double BOBBING = 0.3;
+  /** Of the body, standard deviation of its tilt in degrees: with this the calmness is one half. */
+  private static final double ROCKING = 4;
   /** Enough feet should carry the robot for this share of the time. */
   private static final double SUPPORT = 0.8;
   /** Alternation, see {@link #alternation}: what counts as none, and as perfect. */
@@ -40,6 +42,7 @@ final class Walking {
    * @param alternate whether neighbouring legs should alternate. The feet are then in pairs, left and right, from front to
    *     back
    * @param height position of the body above the ground in m, which should be steady, or -1
+   * @param tilts angles of the body in degrees, which should stay the same
    * @param cruise speed in m/s from which on more does not count; 0 for no limit
    * @param bounce a foot counts as on the ground for this many more steps after it has left it, so a foot that bounces does
    *     not make many small steps. The more it bounces, the less the way counts
@@ -48,7 +51,7 @@ final class Walking {
    * @param patience the trial ends after this many steps without progress; 0 for never
    */
   record Settings(
-      int forward, int sideways, double drift, int[] feet, int[] joints, boolean alternate, int height,
+      int forward, int sideways, double drift, int[] feet, int[] joints, boolean alternate, int height, int[] tilts,
       double cruise, int bounce, double stride, double naturalness, int patience) {
 
     Settings {
@@ -74,6 +77,8 @@ final class Walking {
   private double roughness;
   private double alternating;
   private double bobbing;
+  private final double[] tiltMean;
+  private final double[] tiltSquares;
   private double score;
   private double furthest;
   private int since;
@@ -85,6 +90,8 @@ final class Walking {
     startSideways = settings.sideways() < 0 ? 0 : sensors[settings.sideways()];
     grounded = new int[settings.feet().length];
     last = sensors;
+    tiltMean = new double[settings.tilts().length];
+    tiltSquares = new double[tiltMean.length];
     sinceContact = new int[grounded.length];
     down = new boolean[grounded.length];
     for (int i = 0; i < down.length; i++) {
@@ -122,6 +129,12 @@ final class Walking {
     }
     if (settings.height() >= 0) {
       bobbing += Math.abs(sensors[settings.height()] - last[settings.height()]);
+    }
+    for (int i = 0; i < tiltMean.length; i++) {
+      double tilt = sensors[settings.tilts()[i]];
+      double difference = tilt - tiltMean[i];
+      tiltMean[i] += difference / samples;
+      tiltSquares[i] += difference * (tilt - tiltMean[i]);
     }
     if (before != null) {
       for (int joint : settings.joints()) {
@@ -194,6 +207,14 @@ final class Walking {
     }
     if (settings.height() >= 0) {
       calm += 1 / (1 + bobbing / samples * STEPS_PER_SECOND / BOBBING);
+      parts++;
+    }
+    if (tiltMean.length > 0) {
+      double variance = 0;
+      for (double squares : tiltSquares) {
+        variance += squares / samples;
+      }
+      calm += 1 / (1 + Math.sqrt(variance) / ROCKING);
       parts++;
     }
     return parts == 0 ? natural : natural * calm / parts;

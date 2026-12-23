@@ -93,6 +93,7 @@ With `forward` set, the task `yars` rewards walking, in metres. All sensors are 
 | `feet`, `joints` | Contact sensors of the feet and angle sensors of the joints, separated by commas. |
 | `alternate` | Neighbouring legs should alternate. The feet are then given in pairs, left and right, from front to back. |
 | `height` | Sensor with the height of the body, which should be steady. |
+| `tilts` | Angles of the body in degrees. The less it rocks, the more the way counts; a steady tilt costs nothing. |
 | `cruise` | A comfortable speed in m/s. Going faster earns nothing more, so the evolution works on the walk instead. |
 | `bounce` | A foot still counts as on the ground for this many steps after leaving it, so bouncing is not many small steps. The more a foot bounces, the less the way counts. |
 | `stride` | The full way counts only from this length of a step on. Trembling forward in tiny steps earns little. |
