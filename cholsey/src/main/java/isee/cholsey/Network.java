@@ -84,7 +84,7 @@ public final class Network {
     reset();
   }
 
-  /** Back to the start: activations and outputs 0, bias and levels as in the genome. Changed weights stay. */
+  /** Back to the start: activations and outputs 0, bias, kappa and levels as in the genome. Changed weights stay. */
   public void reset() {
     for (int i = 0; i < size; i++) {
       NeuronGene n = genome.neurons().get(i);
@@ -215,6 +215,15 @@ public final class Network {
 
   public void setBias(int neuron, double value) {
     bias[neuron] = value;
+  }
+
+  public double kappa(int neuron) {
+    return kappa[neuron];
+  }
+
+  /** Changes how much of its activation a neuron keeps, while the network runs. The genome stays the same. */
+  public void setKappa(int neuron, double value) {
+    kappa[neuron] = value;
   }
 
   public double transmitter(int neuron) {

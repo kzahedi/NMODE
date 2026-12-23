@@ -44,6 +44,19 @@ class NetworkTest {
     assertEquals(0.75, network.activation(0));
   }
 
+  @Test
+  void kappaCanChangeWhileTheNetworkRuns() {
+    var network = new Network(Genome.of(Transfer.TANH, List.of(OUTPUT.withKappa(1).withBias(1)), List.of()));
+    network.step();
+    network.setKappa(0, 0.5);
+    assertEquals(0.5, network.kappa(0));
+    network.step();
+    assertEquals(1.5, network.activation(0));
+    assertEquals(1, network.genome().neurons().getFirst().kappa());
+    network.reset();
+    assertEquals(1, network.kappa(0));
+  }
+
   /** Bug 3: the old formula gives NaN above 709. */
   @ParameterizedTest
   @ValueSource(doubles = {21, 800, 1e300, Double.POSITIVE_INFINITY})

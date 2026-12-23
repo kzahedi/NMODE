@@ -84,6 +84,7 @@ final class Runs {
     Map<String, String> taskSettings = new HashMap<>();
     Map<String, String> evolution = new HashMap<>();
     NetworkPlan network = NetworkPlan.STANDARD;
+    List<RunConfig.Change> changes = List.of();
     if (file != null) {
       RunConfig given = RunFolder.readConfig(Files.readString(Path.of(file)), file, Tasks::named);
       task = given.task();
@@ -91,6 +92,7 @@ final class Runs {
       taskSettings.putAll(given.taskSettings().asMap());
       evolution.putAll(given.evolution().asMap());
       network = given.network();
+      changes = given.changes();
     } else {
       task = Tasks.named(taskName);
     }
@@ -102,7 +104,8 @@ final class Runs {
         task,
         new Values(task.parameters(), taskSettings),
         network(arguments, network),
-        EvolutionSettings.of(evolution));
+        EvolutionSettings.of(evolution),
+        changes);
   }
 
   private static NetworkPlan network(Arguments arguments, NetworkPlan given) throws IOException {

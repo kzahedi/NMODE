@@ -124,6 +124,26 @@ class EvolutionTest {
   }
 
   @Test
+  void simulatorsInUseAreClosedWhenTheEvolutionIsStopped() throws InterruptedException {
+    var slow = new Follow();
+    var evolution = new Evolution(config(slow, 5, NetworkPlan.STANDARD, Map.of("trials", "10000")), 3);
+    var worker =
+        Thread.ofPlatform()
+            .start(() -> assertThrows(InterruptedException.class, evolution::next));
+    while (slow.created.get() < 3) {
+      Thread.sleep(1);
+    }
+    worker.interrupt();
+    worker.join();
+    evolution.close();
+    long end = System.nanoTime() + 20_000_000_000L;
+    while (slow.closed.get() < slow.created.get() && System.nanoTime() < end) {
+      Thread.sleep(1);
+    }
+    assertEquals(slow.created.get(), slow.closed.get());
+  }
+
+  @Test
   void startNetworkMustFitTheTask() {
     Genome two =
         Genome.of(

@@ -78,6 +78,20 @@ class RunFolderTest {
   }
 
   @Test
+  void whatACrashLeftBehindTheCheckpointIsNotShown() throws Exception {
+    RunFolder folder = complete("run", 2, 5);
+    List<RunFolder.Entry> expected = folder.individuals();
+    for (String rest : List.of("6,1,0,1,1.0,1.0,0,0,0\n6,", "7", "\n6,1,0")) {
+      Files.writeString(folder.path().resolve("individuals.csv"), rest, java.nio.file.StandardOpenOption.APPEND);
+      assertEquals(expected, folder.individuals());
+    }
+    assertEquals(5, expected.getLast().generation());
+    assertThrows(IllegalArgumentException.class, () -> folder.genome(1_000_000));
+    Files.delete(folder.path().resolve("checkpoint.json"));
+    assertEquals(List.of(), folder.individuals());
+  }
+
+  @Test
   void runWithoutCheckpointStartsAgain() throws Exception {
     Path whole = complete("whole", 2, 3).path();
     RunFolder folder = RunFolder.create(temp.resolve("empty"), config(), n -> new Follow());

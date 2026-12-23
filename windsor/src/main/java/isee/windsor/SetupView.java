@@ -1,0 +1,207 @@
+package isee.windsor;
+
+import isee.cholsey.Genome;
+import isee.cholsey.LearningRule;
+import isee.cholsey.LearningRules;
+import isee.cholsey.SynapseMode;
+import isee.cholsey.Transfer;
+import isee.donnington.Parameter;
+import isee.donnington.Task;
+import isee.donnington.Tasks;
+import isee.donnington.Values;
+import isee.wallingford.NetworkPlan;
+import isee.wallingford.RunConfig;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
+
+/** Everything a new experiment needs, except for the settings of the evolution, which are beside it. */
+final class SetupView extends BorderPane {
+  private static final double WIDTH = 340;
+  private static final String NO_RULE = "None";
+  private static final List<Parameter> RUN =
+      List.of(
+          Parameter.whole("seed", "The same seed and settings give the same run", Long.MIN_VALUE, Long.MAX_VALUE, 1),
+          Parameter.whole("generations", "Pauses after this many. It can go on later", 1, Integer.MAX_VALUE, 200),
+          Parameter.whole(
+              "threads", "How many cores to use. The result does not depend on it", 1, 1000, 1),
+          Parameter.file(
+              "firstNetwork", "Begins with this .json or .xml file, and its kind replaces the choices above. Empty: no hidden neurons", ""));
+
+  private final Session session;
+  private final Form evolution;
+  private final Form run = new Form(RUN);
+  private final Map<String, Form> settings = new HashMap<>();
+  private final ObjectProperty<Task> task = new SimpleObjectProperty<>(Tasks.all().getFirst());
+  private final ObjectProperty<Transfer> transfer = new SimpleObjectProperty<>(Transfer.TANH);
+  private final ObjectProperty<SynapseMode> synapses = new SimpleObjectProperty<>(SynapseMode.CONVENTIONAL);
+  private final ObjectProperty<String> rule = new SimpleObjectProperty<>(NO_RULE);
+  private final TextField folder = Ui.field(200);
+  private final VBox taskColumn = new VBox(14);
+  private final Label problem = Ui.label("", "problem");
+  private final Button start = Ui.button("Start", "main", this::start);
+
+  SetupView(Session session, Form evolution) {
+    this.session = session;
+    this.evolution = evolution;
+    for (Task each : Tasks.all()) {
+      settings.put(each.name(), new Form(each.parameters()));
+    }
+    run.fill(run.values().with("threads", Integer.toString(session.threads)));
+
+    HBox.setHgrow(folder, Priority.ALWAYS);
+    var place =
+        new VBox(
+            3, Ui.label("Folder", "dial-name"), Ui.row(8, folder, Ui.button("Choose", "plain", this::choose)),
+            Ui.label("Everything about the run is written here", "help"));
+    var ruleNames = new ArrayList<String>(List.of(NO_RULE));
+    LearningRules.all().stream().map(LearningRule::name).forEach(ruleNames::add);
+    var networks =
+        new VBox(
+            14,
+            Ui.label("Networks", "heading"),
+            chosen("Transfer function", "Of hidden and output neurons",
+                Ui.choice(transfer, t -> t == Transfer.TANH ? "tanh" : "Sigmoid", List.of(Transfer.values()))),
+            chosen("Synapses", "Dynamic ones get their weight from both neurons, and a learning rule can change it",
+                Ui.choice(synapses, s -> Words.label(s.name()), List.of(SynapseMode.values()))),
+            chosen("Learning rule", "Works only with dynamic synapses", Ui.choice(rule, Words::rule, ruleNames)),
+            new FormView(List.of(run.field("firstNetwork"))),
+            Ui.label("Run", "heading"),
+            place,
+            new FormView(List.of(run.field("generations"), run.field("seed"), run.field("threads"))));
+    for (VBox column : List.of(taskColumn, networks)) {
+      column.setPrefWidth(WIDTH);
+      column.setMaxWidth(WIDTH);
+    }
+    var beside = new HBox(48);
+    var below = new VBox(28);
+    var columns = new StackPane(beside, below);
+    columns.setAlignment(Pos.TOP_LEFT);
+    // Side by side only if both fit.
+    Runnable arrange =
+        () -> {
+          boolean wide = getWidth() == 0 || getWidth() > 2 * WIDTH + 110;
+          beside.getChildren().clear();
+          below.getChildren().clear();
+          (wide ? beside : below).getChildren().addAll(taskColumn, networks);
+        };
+    arrange.run();
+    widthProperty().addListener((o, a, b) -> arrange.run());
+    var page =
+        Ui.column(
+            20, "page",
+            new VBox(4, Ui.label("New experiment", "title"),
+                Ui.label("Evolves networks for a task. The parameters at the right can also be changed later.", "soft")),
+            Ui.choice(task, t -> Words.label(t.name()), Tasks.all()),
+            columns);
+    var scroll = Ui.scroll(page);
+    scroll.getStyleClass().add("ground");
+    setCenter(scroll);
+    var foot = Ui.row(16, start, problem);
+    HBox.setHgrow(problem, Priority.ALWAYS);
+    foot.getStyleClass().add("start");
+    setBottom(foot);
+
+    task.addListener((o, a, b) -> showTask());
+    showTask();
+    session.setup.addListener(
+        (o, a, b) -> {
+          if (b) {
+            suggestFolder();
+          }
+        });
+    suggestFolder();
+    say("");
+  }
+
+  private static VBox chosen(String name, String help, HBox choice) {
+    return new VBox(4, Ui.label(name, "dial-name"), choice, Ui.label(help, "help"));
+  }
+
+  private void suggestFolder() {
+    folder.setText(RunItem.next(session.folder).toString());
+    folder.end(); // The name matters more than the beginning of a long path.
+  }
+
+  private void choose() {
+    var chooser = new DirectoryChooser();
+    File parent = Path.of(folder.getText().strip()).toAbsolutePath().getParent().toFile();
+    chooser.setInitialDirectory(parent.isDirectory() ? parent : null);
+    File chosen = chooser.showDialog(getScene().getWindow());
+    if (chosen != null) {
+      // A folder with something in it is the place for the run, not the run.
+      String[] inside = chosen.list();
+      boolean empty = inside == null || inside.length == 0;
+      folder.setText((empty ? chosen.toPath() : RunItem.next(chosen.toPath())).toString());
+    }
+  }
+
+  private void showTask() {
+    Form form = settings.get(task.get().name());
+    taskColumn.getChildren().setAll(
+        Ui.label("Task", "heading"), Ui.label(task.get().description() + ".", "soft"), new FormView(form.fields()));
+    start.disableProperty().unbind();
+    start.disableProperty().bind(
+        Bindings.greaterThan(form.problems().add(evolution.problems()).add(run.problems()), 0)
+            .or(session.starting));
+  }
+
+  private void say(String text) {
+    problem.setText(text);
+    Ui.show(problem, !text.isEmpty());
+  }
+
+  private void start() {
+    say("");
+    Form form = settings.get(task.get().name());
+    try {
+      Values values = run.values();
+      if (folder.getText().isBlank()) {
+        throw new IllegalArgumentException("The run needs a folder");
+      }
+      session.threads = values.whole("threads");
+      var config =
+          new RunConfig(
+              Long.parseLong(values.text("seed")), task.get(), form.values(), plan(values.text("firstNetwork")),
+              evolution.values());
+      session.create(
+          Path.of(folder.getText().strip()).toAbsolutePath(), config, values.whole("generations"), this::failed);
+    } catch (IOException | RuntimeException e) {
+      failed(Words.problem(e));
+    }
+  }
+
+  private NetworkPlan plan(String file) throws IOException {
+    if (!file.isBlank()) {
+      Genome first = NetworkFiles.read(Path.of(file));
+      return NetworkPlan.from(first);
+    }
+    return new NetworkPlan(
+        transfer.get(), synapses.get(), rule.get().equals(NO_RULE) ? null : rule.get(), null);
+  }
+
+  private void failed(String why) {
+    if (settings.get(task.get().name()).blame(why)) {
+      say("A setting of the task is wrong. It is marked.");
+    } else {
+      say(why);
+    }
+  }
+}
