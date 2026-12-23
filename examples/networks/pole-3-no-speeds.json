@@ -1,0 +1,28 @@
+{
+  "format": "isee-network",
+  "version": 1,
+  "transfer": "tanh",
+  "synapseMode": "conventional",
+  "learningRule": null,
+  "properties": [],
+  "neurons": [
+    {"id": 0, "type": "input", "bias": 0.0, "kappa": 0.0, "transmitter": 0.0, "receptor": 0.0, "alpha": 1.0, "beta": 0.01, "gamma": 0.01, "delta": 0.02, "my": 0.015, "ny": 0.015, "process": "dynamic", "dale": "undefined"},
+    {"id": 1, "type": "input", "bias": 0.0, "kappa": 0.0, "transmitter": 0.0, "receptor": 0.0, "alpha": 1.0, "beta": 0.01, "gamma": 0.01, "delta": 0.02, "my": 0.015, "ny": 0.015, "process": "dynamic", "dale": "undefined"},
+    {"id": 2, "type": "input", "bias": 0.0, "kappa": 0.0, "transmitter": 0.0, "receptor": 0.0, "alpha": 1.0, "beta": 0.01, "gamma": 0.01, "delta": 0.02, "my": 0.015, "ny": 0.015, "process": "dynamic", "dale": "undefined"},
+    {"id": 3, "type": "input", "bias": 0.0, "kappa": 0.0, "transmitter": 0.0, "receptor": 0.0, "alpha": 1.0, "beta": 0.01, "gamma": 0.01, "delta": 0.02, "my": 0.015, "ny": 0.015, "process": "dynamic", "dale": "undefined"},
+    {"id": 4, "type": "output", "bias": 0.0, "kappa": 0.0, "transmitter": 0.0, "receptor": 0.0, "alpha": 1.0, "beta": 0.01, "gamma": 0.01, "delta": 0.02, "my": 0.015, "ny": 0.015, "process": "dynamic", "dale": "undefined"},
+    {"id": 5, "type": "hidden", "bias": 0.0, "kappa": 0.0, "transmitter": 0.0, "receptor": 0.0, "alpha": 1.0, "beta": 0.01, "gamma": 0.01, "delta": 0.02, "my": 0.015, "ny": 0.015, "process": "dynamic", "dale": "undefined"}
+  ],
+  "synapses": [
+    {"source": 2, "target": 4, "strength": -15.671273296958883, "type": "inhibitory", "process": "dynamic"},
+    {"source": 1, "target": 4, "strength": 8.444487715596686, "type": "inhibitory", "process": "dynamic"},
+    {"source": 3, "target": 4, "strength": 7.985615162820327, "type": "inhibitory", "process": "dynamic"},
+    {"source": 4, "target": 5, "strength": -1.6505711208667362, "type": "inhibitory", "process": "dynamic"},
+    {"source": 5, "target": 4, "strength": 0.1607785903740172, "type": "inhibitory", "process": "dynamic"},
+    {"source": 5, "target": 5, "strength": 0.4908946984309161, "type": "inhibitory", "process": "dynamic"},
+    {"source": 4, "target": 4, "strength": 0.3367276792243355, "type": "inhibitory", "process": "dynamic"},
+    {"source": 1, "target": 5, "strength": 2.6645147826629376, "type": "inhibitory", "process": "dynamic"},
+    {"source": 2, "target": 5, "strength": -2.1538469284436434, "type": "inhibitory", "process": "dynamic"},
+    {"source": 0, "target": 5, "strength": 0.02539515318569687, "type": "inhibitory", "process": "dynamic"}
+  ]
+}
