@@ -59,6 +59,25 @@ class RunControllerTest {
   }
 
   @Test
+  void runInUseIsRefusedAndLaterGoesOnWhereTheOtherOneStopped() throws Exception {
+    try (RunController run = create("run")) {
+      runTo(run, 3);
+      try (RunController other = open("run")) {
+        runTo(run, 5);
+        other.start(9, 1);
+        until("it is refused", () -> other.state() == State.FAILED);
+        assertTrue(other.problem().contains("in use"), other.problem());
+        assertEquals(3, other.history().generations());
+        run.stop();
+        until("it stops", () -> run.state() == State.STOPPED);
+        runTo(other, 9);
+        assertEquals(9, other.latest().getFirst().generation());
+      }
+    }
+    assertSameFiles(expected(lab.config(Map.of()), 9), temp.resolve("run"));
+  }
+
+  @Test
   void pausesStopsAndResumesWithTheSameFilesAsTheCommandLine() throws Exception {
     try (RunController run = create("run")) {
       assertEquals(State.STOPPED, run.state());

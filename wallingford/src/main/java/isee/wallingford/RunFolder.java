@@ -14,6 +14,8 @@ import isee.reading.FileFormatException;
 import isee.reading.NetworkJson;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -40,11 +42,15 @@ import java.util.function.Predicate;
  *   <li>{@code networks.jsonl}: the network of everyone who had offspring or stayed, one per line
  *   <li>{@code best.json}: the network with the highest fitness of the latest generation
  *   <li>{@code checkpoint.json}: where to go on
+ *   <li>{@code lock}: always empty. The operating system marks it while a program evolves the run
  * </ul>
  *
  * <p>There are no times or machine names in the files, so equal runs give equal files.
+ *
+ * <p>Only one program at a time can evolve a run: from {@link #create} or {@link #resume} until {@link #close}. Reading
+ * is always possible.
  */
-public final class RunFolder {
+public final class RunFolder implements AutoCloseable {
   static final String GENERATIONS =
       "generation,evaluated,bestFitness,meanFitness,deviation,bestAfterCosts,bestId,bestHidden,bestSynapses,"
           + "meanHidden,meanSynapses";
@@ -79,6 +85,8 @@ public final class RunFolder {
 
   private final Path folder;
   private final Function<String, Task> tasks;
+  /** Open while this program evolves the run. */
+  private FileChannel lock;
 
   private RunFolder(Path folder, Function<String, Task> tasks) {
     this.folder = folder;
@@ -87,16 +95,61 @@ public final class RunFolder {
 
   /** Makes a new folder. It must not hold a run already. */
   public static RunFolder create(Path folder, RunConfig config, Function<String, Task> tasks) throws IOException {
+    checkEmpty(folder);
+    Files.createDirectories(folder);
+    var run = new RunFolder(folder, tasks);
+    run.lock();
+    try {
+      checkEmpty(folder); // Another program may have been faster.
+      Files.writeString(folder.resolve("generations.csv"), GENERATIONS + "\n");
+      Files.writeString(folder.resolve("individuals.csv"), INDIVIDUALS + "\n");
+      Files.writeString(folder.resolve("networks.jsonl"), "");
+      run.writeConfig(config);
+      return run;
+    } catch (IOException | RuntimeException e) {
+      run.close();
+      throw e;
+    }
+  }
+
+  private static void checkEmpty(Path folder) throws IOException {
     if (Files.exists(folder.resolve("config.json"))) {
       throw new IOException(folder + " already holds a run");
     }
-    Files.createDirectories(folder);
-    var run = new RunFolder(folder, tasks);
-    Files.writeString(folder.resolve("generations.csv"), GENERATIONS + "\n");
-    Files.writeString(folder.resolve("individuals.csv"), INDIVIDUALS + "\n");
-    Files.writeString(folder.resolve("networks.jsonl"), "");
-    run.writeConfig(config);
-    return run;
+  }
+
+  /**
+   * The operating system ends the lock together with the program, so a crash leaves nothing that blocks. The file stays,
+   * because removing it could take the lock from a program that has just opened it.
+   */
+  private void lock() throws IOException {
+    if (lock != null) {
+      return;
+    }
+    FileChannel channel =
+        FileChannel.open(folder.resolve("lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+    boolean mine;
+    try {
+      mine = channel.tryLock() != null;
+    } catch (OverlappingFileLockException e) {
+      mine = false; // Used by this program itself.
+    } catch (IOException e) {
+      mine = true; // Some network drives have no locks. Better without one than not at all.
+    }
+    if (!mine) {
+      channel.close();
+      throw new IOException(folder + " is in use: another ISEE evolves this run");
+    }
+    lock = channel;
+  }
+
+  /** Lets other programs go on with this run. Reading and {@link #resume} are still possible. */
+  @Override
+  public void close() throws IOException {
+    if (lock != null) {
+      lock.close();
+      lock = null;
+    }
   }
 
   /** @param tasks finds a task by its name, usually {@code Tasks::named} */
@@ -421,6 +474,16 @@ public final class RunFolder {
 
   /** Goes on where the run stopped. Lines of generations after the checkpoint are removed first. */
   public Evolution resume(int threads) throws IOException {
+    lock();
+    try {
+      return goOn(threads);
+    } catch (IOException | RuntimeException e) {
+      close();
+      throw e;
+    }
+  }
+
+  private Evolution goOn(int threads) throws IOException {
     Path file = folder.resolve("checkpoint.json");
     if (!Files.exists(file)) {
       cut("generations.csv", 0);

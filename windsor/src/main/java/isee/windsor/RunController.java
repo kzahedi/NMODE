@@ -80,23 +80,32 @@ final class RunController implements AutoCloseable {
   static RunController open(Path path, Function<String, Task> tasks) throws IOException {
     RunFolder folder = RunFolder.open(path, tasks);
     var run = new RunController(folder, folder.config(), null);
+    run.readNew();
+    return run;
+  }
+
+  /** Reads the generations that are in the folder but not yet in the history. */
+  private void readNew() throws IOException {
+    int known = history.generations();
     var everyone = new ArrayList<Entry>();
     try {
       folder.forEachIndividual(
           entry -> {
+            if (entry.generation() <= known) {
+              return;
+            }
             if (!everyone.isEmpty() && everyone.getFirst().generation() != entry.generation()) {
-              run.show(everyone);
+              show(everyone);
               everyone.clear();
             }
             everyone.add(entry);
           });
       if (!everyone.isEmpty()) {
-        run.show(everyone);
+        show(everyone);
       }
     } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
-      throw new IOException(path.resolve("individuals.csv") + " is damaged: " + e.getMessage(), e);
+      throw new IOException(path().resolve("individuals.csv") + " is damaged: " + e.getMessage(), e);
     }
-    return run;
   }
 
   private void show(List<Entry> everyone) {
@@ -193,6 +202,7 @@ final class RunController implements AutoCloseable {
     } catch (Throwable e) {
       failure = e;
     }
+    release();
     synchronized (this) {
       worker = null;
       state = failure == null ? State.STOPPED : State.FAILED;
@@ -211,7 +221,28 @@ final class RunController implements AutoCloseable {
       }
     }
     synchronized (folder) {
-      return folder.resume(threads);
+      Evolution evolution = folder.resume(threads);
+      if (evolution.state().generation() > history.generations()) {
+        try {
+          readNew(); // Another program has gone on with the run since it was opened here.
+        } catch (IOException | RuntimeException e) {
+          evolution.close();
+          throw e;
+        }
+      }
+      config = evolution.config();
+      return evolution;
+    }
+  }
+
+  /** Other programs may go on with the run now. */
+  private void release() {
+    synchronized (folder) {
+      try {
+        folder.close();
+      } catch (IOException e) {
+        // Then the lock ends with the program.
+      }
     }
   }
 
@@ -300,6 +331,7 @@ final class RunController implements AutoCloseable {
       if (ready != null) {
         ready.close();
         ready = null;
+        release();
       }
       running = worker;
     }
