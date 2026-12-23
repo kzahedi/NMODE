@@ -129,7 +129,7 @@ class OriginalTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"weightStep, 0.4", "synapseCost, 1", "selectionStrength, 1"})
+  @CsvSource({"weightStep, 0.4", "synapseCost, 1", "selectionStrength, 1", "keepBest, 5"})
   void findsOtherEvolutions(String setting, String value) throws Exception {
     assertTrue(!runDifferences(Map.of(setting, value)).isEmpty());
   }
@@ -176,6 +176,8 @@ class OriginalTest {
   private static Samples runs(Map<String, String> settings) throws Exception {
     var all = new HashMap<>(settings);
     all.put("sameStarts", "false");
+    // Only one of the best stayed.
+    all.putIfAbsent("keepBest", "1");
     Task task = new UnusedOutput(Tasks.named("old-pole"));
     var samples = new Samples();
     for (int run = 0; run < RUNS; run++) {

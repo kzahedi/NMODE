@@ -36,6 +36,7 @@ What to change first:
 | `trials` | With more tries, luck counts less and networks hold up better. The time grows with it. |
 | `weightStep`, `weightProbability` | How boldly weights change. Tasks that need strong reactions need larger steps. |
 | `selectionStrength` | High values follow the best network closely. Low values keep variety. |
+| `keepBest` | This many of the best networks always stay, 5 by default, so one lucky network does not replace all others at once. With a high `selectionStrength` it changes little: lower that as well for more variety. |
 | `populationSize` | More variety per generation. The number of networks varies around it, because parents stay. |
 | `sameStarts` | On: everyone in a generation gets the same starts, so the comparison is fair. |
 

@@ -11,7 +11,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** All settings of the evolution, in groups. The standard values are those of the original ISEE. */
+/**
+ * All settings of the evolution, in groups. The standard values are those of the original ISEE, except that
+ * more than one of the best stay, so that the evolution does not settle on one solution too early.
+ */
 public final class EvolutionSettings {
   public static final String SELECTION = "Selection";
   public static final String MUTATION = "Mutation";
@@ -48,7 +51,7 @@ public final class EvolutionSettings {
         List.of(
             whole("populationSize", "New individuals per generation, on average", 1, 1_000_000, 50),
             number("selectionStrength", "0: everyone has equally many offspring. High: only the best", 0, 100, 0.55),
-            whole("keepBest", "This many of the best always stay", 0, 1_000_000, 1)));
+            whole("keepBest", "This many of the best always stay", 0, 1_000_000, 5)));
     groups.put(
         MUTATION,
         List.of(
