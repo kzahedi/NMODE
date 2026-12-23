@@ -16,11 +16,35 @@ public interface Environment extends AutoCloseable {
   Step step(double[] motors);
 
   /**
-   * How the robot has moved since the start, apart from how well: from 0 to 1, one value for each of {@link
-   * Task#traits}. With them, evolution can keep different ways of moving.
+   * What the robot has done since the start, apart from how well: from 0 to 1, one value for each of {@link
+   * Task#traits}. With them, evolution can keep different kinds of behaviour.
    */
   default List<Double> traits() {
     return List.of();
+  }
+
+  /** All sensors of the robot, also those that the network does not get. */
+  default List<Channel> everything() {
+    return spec().sensors();
+  }
+
+  /**
+   * The present values of {@link #everything}.
+   *
+   * @param sensors what the last reset or step gave
+   */
+  default double[] everyValue(double[] sensors) {
+    return sensors;
+  }
+
+  /** 1 if the task has no time. */
+  default double stepsPerSecond() {
+    return 1;
+  }
+
+  /** The simulator itself, if this only adds something to it. */
+  default Environment inner() {
+    return this;
   }
 
   @Override

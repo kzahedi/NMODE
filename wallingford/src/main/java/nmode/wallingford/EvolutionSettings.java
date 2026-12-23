@@ -57,7 +57,7 @@ public final class EvolutionSettings {
     groups.put(
         DIVERSITY,
         List.of(
-            whole("ways", "Keeps the best for each way of moving: this many classes for each trait of the task. 0: off", 0, 50, 0),
+            whole("ways", "Keeps the best of each kind of behaviour: this many classes for each of the first two measures. 0: off", 0, 50, 0),
             whole("youth", "For this many generations a new line competes only with other new ones. 0: off", 0, 1_000_000, 0),
             whole("newcomers", "Per generation, additional children of the very first network, each a new line", 0, 1_000_000, 0)));
     groups.put(

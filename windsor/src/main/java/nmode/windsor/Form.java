@@ -53,7 +53,7 @@ final class Form {
       return switch (parameter.kind()) {
         case NUMBER -> Double.toString(Double.parseDouble(value));
         case WHOLE -> Long.toString(Long.parseLong(value));
-        case SWITCH, TEXT, FILE -> value;
+        case SWITCH, TEXT, FILE, MEASURES -> value;
       };
     }
 
@@ -61,8 +61,12 @@ final class Form {
       return parameter.kind() == Parameter.Kind.NUMBER ? Words.exact(Double.parseDouble(value)) : value;
     }
 
+    boolean isAbout(String message) {
+      return message.startsWith(parameter.name() + " ") || message.startsWith(parameter.name() + ":");
+    }
+
     private String withoutName(String message) {
-      String rest = message.startsWith(parameter.name() + " ") ? message.substring(parameter.name().length() + 1) : message;
+      String rest = isAbout(message) ? message.substring(parameter.name().length() + 1).strip() : message;
       int not = rest.indexOf(", not ");
       rest = not < 0 ? rest : rest.substring(0, not);
       return Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
@@ -135,7 +139,7 @@ final class Form {
    */
   boolean blame(String message) {
     for (Field f : fields.values()) {
-      if (message.startsWith(f.parameter.name() + " ")) {
+      if (f.isAbout(message)) {
         f.problem.set(f.withoutName(message));
         count();
         return true;

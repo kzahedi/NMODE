@@ -21,8 +21,8 @@ public interface Task {
     return parameters().stream().filter(p -> !fixed().contains(p.name())).toList();
   }
 
-  /** Names for the values of {@link Environment#traits}. Without the settings for it, a simulator can also give none. */
-  default List<String> traits() {
+  /** What the values of {@link Environment#traits} mean with these settings. */
+  default List<Trait> traits(Values values) {
     return List.of();
   }
 

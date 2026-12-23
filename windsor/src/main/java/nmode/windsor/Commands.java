@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import nmode.cholsey.Genome;
 import nmode.donnington.Parameter;
+import nmode.donnington.Trait;
 import nmode.donnington.Values;
 import nmode.wallingford.Evolution;
 import nmode.wallingford.EvolutionSettings;
@@ -143,33 +144,32 @@ final class Commands {
         last.put(e.id(), e);
       }
     }
+    List<Trait> traits = run.traits();
     int best = whole(with, "best", 5, 0, 100);
     ArrayNode tested = all.putArray("bestAverages");
     last.values().stream()
         .filter(e -> scores.get(e.id()).size() >= TESTED)
         .sorted(Comparator.comparingDouble((Entry e) -> -average(scores.get(e.id()))))
         .limit(best)
-        .forEach(e -> tested.add(person(e, scores.get(e.id()))));
+        .forEach(e -> tested.add(person(e, scores.get(e.id()), traits)));
     ArrayNode latest = all.putArray("bestOfLatestGeneration");
     run.latest().stream()
         .sorted(Comparator.comparingDouble((Entry e) -> -e.fitness()))
         .limit(best)
-        .forEach(e -> latest.add(person(e, scores.getOrDefault(e.id(), List.of(e.fitness())))));
-    List<String> traits = run.config().task().traits();
-    if (!traits.isEmpty()) {
-      all.set("traits", JSON.valueToTree(traits));
-    }
+        .forEach(e -> latest.add(person(e, scores.getOrDefault(e.id(), List.of(e.fitness())), traits)));
     return all;
   }
 
-  private static ObjectNode person(Entry e, List<Double> scores) {
+  private static ObjectNode person(Entry e, List<Double> scores, List<Trait> traits) {
     ObjectNode one = JSON.createObjectNode();
     one.put("individual", e.id()).put("fitness", round(e.fitness())).put("averageFitness", round(average(scores)));
     one.put("generationsTested", scores.size()).put("born", e.born()).put("parent", e.parent());
     one.put("hidden", e.hidden()).put("synapses", e.synapses());
-    if (!e.traits().isEmpty()) {
-      ArrayNode traits = one.putArray("traits");
-      e.traits().forEach(t -> traits.add(round(t)));
+    if (!traits.isEmpty() && e.traits().size() == traits.size()) {
+      ObjectNode behaviour = one.putObject("behaviour");
+      for (int i = 0; i < traits.size(); i++) {
+        behaviour.put(traits.get(i).name(), round(traits.get(i).value(e.traits().get(i))));
+      }
     }
     return one;
   }

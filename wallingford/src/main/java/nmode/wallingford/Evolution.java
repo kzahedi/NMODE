@@ -195,14 +195,15 @@ public final class Evolution implements AutoCloseable {
     return new Generation(number, everyone);
   }
 
-  /** Who competes with whom: new lines with each other, and all others with those that move in the same way. */
+  /** Who competes with whom: new lines with each other, and all others with those that behave in the same way. */
   static long group(Individual individual, int number, Values settings) {
     if (number - individual.origin() < settings.whole("youth")) {
       return -1;
     }
     long ways = settings.whole("ways");
     long group = 0;
-    for (double trait : individual.traits()) {
+    // More than two would make too many classes for a population.
+    for (double trait : individual.traits().subList(0, Math.min(2, individual.traits().size()))) {
       group = group * Math.max(1, ways) + (long) Math.clamp(trait * ways, 0, Math.max(0, ways - 1));
     }
     return group;

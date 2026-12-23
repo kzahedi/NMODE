@@ -2,6 +2,7 @@ package nmode.donnington;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /** The built-in tasks. */
 public final class Tasks {
@@ -45,14 +46,21 @@ public final class Tasks {
       String name, String description, List<Parameter> parameters, List<String> fixed,
       Function<Values, Environment> simulator)
       implements Task {
+    BuiltIn {
+      parameters = Stream.concat(parameters.stream(), Measured.PARAMETERS.stream()).toList();
+    }
+
     @Override
-    public List<String> traits() {
-      return name.equals("yars") ? Walking.TRAITS : List.of();
+    public List<Trait> traits(Values values) {
+      List<Measure> measures = Measure.parse(values.text("measures"));
+      return !measures.isEmpty()
+          ? measures.stream().map(Measure::trait).toList()
+          : name.equals("yars") && !values.text("forward").isBlank() ? Walking.TRAITS : List.of();
     }
 
     @Override
     public Environment create(Values values) {
-      return simulator.apply(values);
+      return Measured.around(simulator.apply(values), values);
     }
   }
 }

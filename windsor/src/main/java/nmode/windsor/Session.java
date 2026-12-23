@@ -80,7 +80,7 @@ final class Session implements AutoCloseable {
   final BooleanProperty planning = new SimpleBooleanProperty();
   /** Opens the plan of the new experiment. */
   Runnable openPlan = () -> {};
-  /** Chooses the picture of the run: fitness, neurons, synapses, ways or family. Fails with another word. */
+  /** Chooses the picture of the run: fitness, neurons, synapses, behaviour or family. Fails with another word. */
   Consumer<String> showPicture = name -> {};
   /** Shows new settings of the run that were not typed into the window. */
   Runnable showSettings = () -> {};

@@ -147,17 +147,47 @@ Splitting, merging and connections can be switched off on the page of the plan. 
 
 Modules need conventional synapses without a learning rule, and cannot be combined with `--mirror` or `--start`.
 
-### Different ways of moving
+### Measures of behaviour
+
+A measure describes what a robot does, whatever robot it is. It has a name, a calculation, one or more sensors and a range. Add them in the settings of the task, under "Behaviour". In a file, `measures` is one text:
+
+```
+Ground contact = share on (contact*) 0..1; Way = distance (body position 1, body position 2) 0..5
+```
+
+A star stands for any text, so `contact*` means all sensors whose name begins with "contact". Sensors that the network does not get can be measured too.
+
+| Calculation | What it gives |
+|---|---|
+| `average`, `range`, `spread` | the mean value, from the lowest to the highest value, the standard deviation |
+| `share on` | the share of the time above 0.5, for example on the ground |
+| `times on` | how often per second a value goes above 0.5, for example steps |
+| `turns`, `speed` | how often per second a value turns round, and how much it changes per second |
+| `change` | the value at the end minus the one at the start |
+| `distance`, `mean distance` | from the start, with the sensors as axes; at the end, or on average |
+| `rhythm` | how evenly a value rises and falls, from 0 to 1 |
+| `entropy` | how evenly a sensor uses its whole range, from 0 to 1 |
+| `together` | whether sensors move together, from -1 to 1 |
+
+With several sensors, most of them give the mean.
+
+Measures can also give points. `score`, for example `Way: 10, Ground contact: -2`, adds each measure times its number at the end of a trial. `factors`, for example `Ground contact: 0.7`, then multiplies the whole score: this share of it is lost if the measure is at the lower end of its range, and nothing if it is at the upper end.
+
+"Behaviour", above the picture of a run, shows where everyone in the latest generation is. With more than two measures, choose the two axes there. Measures can be added during a run.
+
+"Walking on legs" is a ready-made score for robots with feet. Without measures of its own, such a run shows how long the feet are on the ground and how often they step.
+
+### Different kinds of behaviour
 
 A population tends to become a family: after some generations, everyone descends from the same ancestor and looks for improvements in the same place. The settings in the group "Diversity" work against that. They are off by default.
 
 | Setting | What happens |
 |---|---|
-| `ways` | The best for each way of moving stays. For walking robots there are two traits: how long the feet are on the ground, and how many steps each foot makes per second. Each is divided into this many classes. Everyone is tested again in each generation, so nobody stays because of one lucky score |
+| `ways` | The best of each kind of behaviour stays. The first two measures are each divided into this many classes. Everyone is tested again in each generation, so nobody stays because of one lucky score |
 | `youth` | A line that is younger than this many generations competes only with other young ones. A child with a design from another parent begins a new line, because its parts have to get used to each other |
 | `newcomers` | So many children of the very first network come in each generation, each the beginning of a new line |
 
-One half of the offspring is divided equally between the classes and the young ones, the other half goes to the best of all. "Ways of moving", above the picture of a run, shows where everyone in the latest generation is. Other tasks have no traits, so there the picture is missing and `ways` changes nothing.
+One half of the offspring is divided equally between the classes and the young ones, the other half goes to the best of all. Without measures, `ways` changes nothing.
 
 Every class that has someone in it adds one who is tested again, so a generation can take longer than `populationSize` suggests.
 

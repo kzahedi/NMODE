@@ -7,34 +7,45 @@ package nmode.donnington;
  * @param min only for numbers
  * @param max only for numbers
  * @param standard the value if nothing is set
+ * @param group a heading for some settings that belong together, or empty
  */
-public record Parameter(String name, String description, Kind kind, double min, double max, String standard) {
+public record Parameter(String name, String description, Kind kind, double min, double max, String standard, String group) {
   public enum Kind {
     NUMBER,
     WHOLE,
     SWITCH,
     TEXT,
-    FILE
+    FILE,
+    /** See {@link Measure}. */
+    MEASURES
   }
 
   public static Parameter number(String name, String description, double min, double max, double standard) {
-    return new Parameter(name, description, Kind.NUMBER, min, max, Double.toString(standard));
+    return new Parameter(name, description, Kind.NUMBER, min, max, Double.toString(standard), "");
   }
 
   public static Parameter whole(String name, String description, long min, long max, long standard) {
-    return new Parameter(name, description, Kind.WHOLE, min, max, Long.toString(standard));
+    return new Parameter(name, description, Kind.WHOLE, min, max, Long.toString(standard), "");
   }
 
   public static Parameter onOff(String name, String description, boolean standard) {
-    return new Parameter(name, description, Kind.SWITCH, 0, 0, Boolean.toString(standard));
+    return new Parameter(name, description, Kind.SWITCH, 0, 0, Boolean.toString(standard), "");
   }
 
   public static Parameter text(String name, String description, String standard) {
-    return new Parameter(name, description, Kind.TEXT, 0, 0, standard);
+    return new Parameter(name, description, Kind.TEXT, 0, 0, standard, "");
   }
 
   public static Parameter file(String name, String description, String standard) {
-    return new Parameter(name, description, Kind.FILE, 0, 0, standard);
+    return new Parameter(name, description, Kind.FILE, 0, 0, standard, "");
+  }
+
+  static Parameter measures(String name, String description) {
+    return new Parameter(name, description, Kind.MEASURES, 0, 0, "", "");
+  }
+
+  Parameter in(String newGroup) {
+    return new Parameter(name, description, kind, min, max, standard, newGroup);
   }
 
   /** Throws an exception that says what is wrong with the value, if something is. */
@@ -56,6 +67,13 @@ public record Parameter(String name, String description, Kind kind, double min, 
       case SWITCH -> {
         if (!value.equals("true") && !value.equals("false")) {
           throw new IllegalArgumentException("%s must be true or false, not \"%s\"".formatted(name, value));
+        }
+      }
+      case MEASURES -> {
+        try {
+          Measure.parse(value);
+        } catch (IllegalArgumentException e) {
+          throw new IllegalArgumentException(name + ": " + e.getMessage(), e);
         }
       }
       case TEXT, FILE -> {}

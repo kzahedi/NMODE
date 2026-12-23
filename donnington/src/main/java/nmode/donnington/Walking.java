@@ -261,8 +261,9 @@ final class Walking {
     return one != other ? 1 : one ? 0.5 : 0;
   }
 
-  /** The names of {@link #traits}. */
-  static final List<String> TRAITS = List.of("Feet on the ground", "Steps per second");
+  /** The meaning of {@link #traits}, if no {@link Measure}s are set. */
+  static final List<Trait> TRAITS =
+      List.of(new Trait("Feet on the ground", 0, 1, false), new Trait("Steps per second", 0, USUAL_RATE, true));
 
   /** What tells one gait from another: how long the feet are on the ground, and how often they step. */
   List<Double> traits() {
@@ -271,8 +272,7 @@ final class Walking {
     double rate = touchdowns / feet / time * STEPS_PER_SECOND;
     return List.of(
         Arrays.stream(grounded).sum() / feet / time,
-        // Half at USUAL_RATE, and never quite 1 however fast the feet move.
-        rate / (rate + USUAL_RATE));
+        TRAITS.get(1).share(rate));
   }
 
   /** Whether the robot has not got on for too long. */

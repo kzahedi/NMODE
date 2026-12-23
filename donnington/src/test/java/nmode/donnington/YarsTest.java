@@ -337,4 +337,23 @@ class YarsTest {
     }
     assertTrue(ended(pid));
   }
+
+  @Test
+  void sensorsThatTheNetworkDoesNotGetCanBeMeasured() throws Exception {
+    // The rate is that of the controller, not of the physics.
+    String configuration =
+        "ratio=10\n#<simulator frequency=\"200\"> <!-- <controller frequency=\"7\"> --> <controller module=\"TCPIP\" frequency=\"20\">\n";
+    try (var yars = yars(configuration, "steps", "40", "inputs", "front", "reward", "left wheel: 0.5")) {
+      assertEquals(20, yars.stepsPerSecond());
+      var all = new HashMap<String, String>();
+      all.put("measures", "Speed = speed (body position 1) 0..1; Way = change (body position 1)");
+      var measured = Measured.around(yars, new Values(Measured.PARAMETERS, all));
+      assertEquals(1, measured.reset(1).length);
+      for (int i = 0; i < 40; i++) {
+        measured.step(new double[] {0.5, 0});
+      }
+      assertEquals(0.1, measured.traits().get(0), 1e-3);
+      assertEquals(0.2, measured.traits().get(1), 1e-2);
+    }
+  }
 }

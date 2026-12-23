@@ -268,7 +268,7 @@ final class Player implements AutoCloseable {
     frame =
         new Frame(
             genome, environment.spec(), seed, playing, trial.steps(), trial.fitness(), trial.finished(),
-            trial.sensors(), trial.motors(), outputs(network), weights, PoleState.of(environment.inside), problem);
+            trial.sensors(), trial.motors(), outputs(network), weights, PoleState.of(environment.inside.inner()), problem);
   }
 
   private void release() {

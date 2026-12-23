@@ -44,15 +44,6 @@ final class Words {
     return name.matches("run-\\d+") ? label(name) : name;
   }
 
-  /** Where a rate per second is on an axis that never ends, see the traits of walking robots. */
-  static double shareOfRate(double rate) {
-    return rate / (rate + 0.5);
-  }
-
-  static double rateOfShare(double share) {
-    return 0.5 * share / Math.max(1e-9, 1 - share);
-  }
-
   static String count(long number, String what) {
     return number + " " + what + (number == 1 ? "" : "s");
   }

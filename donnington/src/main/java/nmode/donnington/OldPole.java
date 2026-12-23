@@ -69,6 +69,11 @@ public final class OldPole implements Environment {
   }
 
   @Override
+  public double stepsPerSecond() {
+    return 1 / DT;
+  }
+
+  @Override
   public double[] reset(long seed) {
     var random = new SplittableRandom(seed);
     double startX = 2.0 * (random.nextDouble() - 0.5) * START_POSITION;

@@ -2,6 +2,7 @@ package nmode.windsor;
 
 import nmode.donnington.Parameter;
 import nmode.donnington.Values;
+import nmode.donnington.Trait;
 import nmode.wallingford.Evolution;
 import nmode.wallingford.EvolutionSettings;
 import nmode.wallingford.RunConfig;
@@ -19,7 +20,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import java.util.function.Function;
 import javafx.beans.property.SimpleStringProperty;
-import javafx.scene.Node;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -45,7 +46,7 @@ final class EvolveView extends BorderPane {
     FITNESS(History.Measure.FITNESS),
     NEURONS(History.Measure.NEURONS),
     SYNAPSES(History.Measure.SYNAPSES),
-    WAYS("Ways of moving", "The latest generation. Darker is fitter, and a ring marks the best of each class."),
+    BEHAVIOUR("Behaviour", "What the latest generation does. A ring marks the best of each class."),
     FAMILY("Family tree", "Everyone who has children in the next generation, with all ancestors. Click one to select it.");
 
     /** Null if it is no curve. */
@@ -68,10 +69,12 @@ final class EvolveView extends BorderPane {
 
   private final Session session;
   private final LineagePlot plot;
-  private final WaysPlot ways;
+  private final BehaviourPlot behaviour;
   private final FamilyPlot family;
-  /** Hidden for tasks that do not say how the robot moves. */
-  private final Node waysButton;
+  /** Which measures are the axes, if there are more than two. */
+  private final ComboBox<String> across = new ComboBox<>();
+  private final ComboBox<String> up = new ComboBox<>();
+  private final HBox axes = Ui.row(8, Ui.label("Across", "soft"), across, Ui.label("Up", "soft"), up);
   private final ObjectProperty<View> view = new SimpleObjectProperty<>(View.FITNESS);
   private final Label hint = Ui.label("", "soft");
   private final TableView<Row> table = new TableView<>();
@@ -98,24 +101,24 @@ final class EvolveView extends BorderPane {
   EvolveView(Session session, Theme theme) {
     this.session = session;
     plot = new LineagePlot(theme, session::pick);
-    ways = new WaysPlot(theme, session::pick);
+    behaviour = new BehaviourPlot(theme, session::pick);
     family = new FamilyPlot(theme, session::pick);
     buildTable();
     var controls = Ui.row(10, untilField(), one, stop, main);
     controls.setMaxHeight(USE_PREF_SIZE);
     var head = Ui.pair(new VBox(title, facts, Ui.button("New run like this", "link", this::again)), controls);
     HBox views = Ui.choice(view, v -> v.label, List.of(View.values()));
-    waysButton = views.getChildren().get(View.WAYS.ordinal());
-    waysButton.managedProperty().bind(waysButton.visibleProperty());
     var plotHead =
-        Ui.pair(
-            hint, views);
-    var pictures = new StackPane(plot, ways, family);
+        Ui.pair(hint, views);
+    for (ComboBox<String> box : List.of(across, up)) {
+      box.setOnAction(e -> plot());
+    }
+    var pictures = new StackPane(plot, behaviour, family);
     Runnable look =
         () -> {
           boolean lineage = view.get().measure != null;
           plot.setVisible(lineage);
-          ways.setVisible(view.get() == View.WAYS);
+          behaviour.setVisible(view.get() == View.BEHAVIOUR);
           family.setVisible(view.get() == View.FAMILY);
           hint.setText(view.get().hint);
           if (lineage) {
@@ -125,7 +128,7 @@ final class EvolveView extends BorderPane {
         };
     view.addListener((o, a, b) -> look.run());
     look.run();
-    var center = Ui.column(12, "stage", head, problem, plotHead, pictures, table);
+    var center = Ui.column(12, "stage", head, problem, plotHead, axes, pictures, table);
     VBox.setVgrow(pictures, Priority.ALWAYS);
     table.setPrefHeight(270);
     table.setMinHeight(120);
@@ -337,12 +340,18 @@ final class EvolveView extends BorderPane {
       if (view.get() == View.FAMILY) {
         family.show(shown.history(), shown.latest(), chosen);
       }
-      List<String> traits = shown.config().task().traits();
-      waysButton.setVisible(!traits.isEmpty());
-      if (traits.isEmpty() && view.get() == View.WAYS) {
-        view.set(View.FITNESS);
+      List<Trait> traits = shown.traits();
+      List<String> names = traits.stream().map(Trait::name).toList();
+      if (!names.equals(across.getItems())) {
+        across.getItems().setAll(names);
+        up.getItems().setAll(names);
+        across.getSelectionModel().select(0);
+        up.getSelectionModel().select(Math.min(1, names.size() - 1));
       }
-      ways.show(shown.latest(), traits, shown.settings().whole("ways"), chosen);
+      Ui.show(axes, view.get() == View.BEHAVIOUR && names.size() > 2);
+      behaviour.show(
+          shown.latest(), traits, Math.max(0, across.getSelectionModel().getSelectedIndex()),
+          names.size() < 2 ? 1 : up.getSelectionModel().getSelectedIndex(), shown.settings().whole("ways"), chosen);
     }
   }
 

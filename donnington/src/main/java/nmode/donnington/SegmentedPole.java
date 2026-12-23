@@ -152,6 +152,11 @@ public final class SegmentedPole implements Environment {
   }
 
   @Override
+  public double stepsPerSecond() {
+    return 1 / DT;
+  }
+
+  @Override
   public double[] reset(long seed) {
     var random = new SplittableRandom(seed);
     var start = new double[state.length];

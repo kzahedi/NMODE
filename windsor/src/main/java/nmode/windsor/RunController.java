@@ -2,6 +2,7 @@ package nmode.windsor;
 
 import nmode.cholsey.Genome;
 import nmode.donnington.Task;
+import nmode.donnington.Trait;
 import nmode.donnington.Values;
 import nmode.wallingford.Evolution;
 import nmode.wallingford.Generation;
@@ -230,6 +231,11 @@ final class RunController implements AutoCloseable {
     synchronized (this) {
       return wantedTask != null ? wantedTask : config.taskAt(history.generations() + 1);
     }
+  }
+
+  /** What the traits of the latest generation mean. */
+  List<Trait> traits() {
+    return config.task().traits(config.taskAt(Math.max(1, history.generations())));
   }
 
   /** The settings for the next generation. */

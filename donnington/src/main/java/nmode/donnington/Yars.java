@@ -1,11 +1,13 @@
 package nmode.donnington;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * A robot in the simulator YARS. Every instance starts its own YARS, so several can run at the same time; each YARS
@@ -21,8 +23,17 @@ import java.util.List;
 public final class Yars implements Environment {
   /** YARS leaves two files open at every reset. With the usual limit of 256 files it ends at the 126th. */
   private static final int MAX_RESETS = 100;
+  private static final double USUAL_FREQUENCY = 50;
+  private static final Pattern COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
+  private static final List<Pattern> FREQUENCY =
+      List.of(
+          Pattern.compile("\"controller\"\\s*:\\s*\\{[^{}]*?\"frequency\"\\s*:\\s*\"?([0-9.]+)"),
+          Pattern.compile("<controller\\b[^>]*?\\bfrequency\\s*=\\s*\"([0-9.]+)\""));
   /** Of a motor command, in the units of YARS. */
   private static final double SMALLEST_CHANGE = 0.01;
+
+  /** The ready-made score for robots with legs. */
+  private static final String WALKING = "Walking on legs";
 
   static final List<Parameter> PARAMETERS =
       List.of(
@@ -35,19 +46,32 @@ public final class Yars implements Environment {
           Parameter.text("limits", "Ends the trial: \"sensor: limit\", if it is above the limit or below -limit", ""),
           Parameter.number("reversalPenalty", "Points lost whenever a motor command changes its direction", 0, 1e6, 0),
           Parameter.text("tolerance", "\"sensor: value\"; its penalty counts only what is beyond", ""),
-          Parameter.text("forward", "For walking robots: sensor with the position along the track in m; empty means off", ""),
-          Parameter.text("sideways", "Metres lost for each metre of drift: \"sensor: weight\"", ""),
-          Parameter.text("feet", "Contact sensors of the feet, separated by commas", ""),
-          Parameter.text("joints", "Angle sensors that should move smoothly, separated by commas", ""),
-          Parameter.onOff("alternate", "Neighbouring legs should alternate; feet are given left, right, from front to back", false),
-          Parameter.text("height", "Sensor with the height of the body in m, which should be steady; empty means off", ""),
-          Parameter.onOff("rhythm", "The height should rise and fall evenly, like a sine: every step like the one before", false),
-          Parameter.text("tilts", "Angles of the body in degrees that should stay the same, separated by commas", ""),
-          Parameter.number("cruise", "Speed in m/s from which on more does not count; 0 means no limit", 0, 1000, 0),
-          Parameter.whole("bounce", "Steps for which a foot still counts as on the ground after leaving it", 0, 1000, 0),
-          Parameter.number("stride", "The full way counts only from this length of a step on, in m", 0, 1000, 0),
-          Parameter.number("naturalness", "How much the way depends on a natural walk", 0, 1, 0),
-          Parameter.whole("patience", "Ends the trial after this many steps without progress; 0 means never", 0, 1_000_000, 0),
+          Parameter.text("forward", "Sensor with the position along the track in m; empty means off", "")
+              .in(WALKING),
+          Parameter.text("sideways", "Metres lost for each metre of drift: \"sensor: weight\"", "")
+              .in(WALKING),
+          Parameter.text("feet", "Contact sensors of the feet, separated by commas", "")
+              .in(WALKING),
+          Parameter.text("joints", "Angle sensors that should move smoothly, separated by commas", "")
+              .in(WALKING),
+          Parameter.onOff("alternate", "Neighbouring legs should alternate; feet are given left, right, from front to back", false)
+              .in(WALKING),
+          Parameter.text("height", "Sensor with the height of the body in m, which should be steady; empty means off", "")
+              .in(WALKING),
+          Parameter.onOff("rhythm", "The height should rise and fall evenly, like a sine: every step like the one before", false)
+              .in(WALKING),
+          Parameter.text("tilts", "Angles of the body in degrees that should stay the same, separated by commas", "")
+              .in(WALKING),
+          Parameter.number("cruise", "Speed in m/s from which on more does not count; 0 means no limit", 0, 1000, 0)
+              .in(WALKING),
+          Parameter.whole("bounce", "Steps for which a foot still counts as on the ground after leaving it", 0, 1000, 0)
+              .in(WALKING),
+          Parameter.number("stride", "The full way counts only from this length of a step on, in m", 0, 1000, 0)
+              .in(WALKING),
+          Parameter.number("naturalness", "How much the way depends on a natural walk", 0, 1, 0)
+              .in(WALKING),
+          Parameter.whole("patience", "Ends the trial after this many steps without progress; 0 means never", 0, 1_000_000, 0)
+              .in(WALKING),
           Parameter.onOff("window", "Show the window of YARS", false),
           Parameter.number("timeout", "Longest wait for an answer in s", 0.1, 600, 20));
 
@@ -59,6 +83,7 @@ public final class Yars implements Environment {
 
   private final Spec spec;
   private final int actuators;
+  private final double stepsPerSecond;
   private final int[] inputs;
   private final double[] weights;
   private final double[] penalties;
@@ -74,6 +99,7 @@ public final class Yars implements Environment {
   private YarsClient.Robot robot;
   private int resets;
   private int steps;
+  private double[] now = {};
   private double[] lastValues;
   private double[] lastChanges;
   private boolean finished = true;
@@ -109,6 +135,7 @@ public final class Yars implements Environment {
     }
     spec = new Spec(Arrays.stream(inputs).mapToObj(robot.sensors()::get).toList(), robot.actuators());
     actuators = robot.actuators().size();
+    stepsPerSecond = frequency(configuration);
   }
 
   private static Path file(Values values, String name) {
@@ -225,6 +252,7 @@ public final class Yars implements Environment {
     client.close();
     client = new YarsClient(port, timeout);
     double[] sensors = client.sensors();
+    now = sensors;
     steps = 0;
     lastValues = null;
     lastChanges = new double[actuators];
@@ -254,6 +282,7 @@ public final class Yars implements Environment {
       throw failure(e);
     }
     steps++;
+    now = sensors;
     double reward = -reversalPenalty * reversals(values);
     boolean beyond = false;
     for (int i = 0; i < weights.length; i++) {
@@ -268,6 +297,37 @@ public final class Yars implements Environment {
     }
     finished = broken || beyond || stuck || steps == maxSteps;
     return new Step(selected(sensors), broken ? 0 : reward, finished);
+  }
+
+  @Override
+  public List<Channel> everything() {
+    return robot.sensors();
+  }
+
+  @Override
+  public double[] everyValue(double[] sensors) {
+    return now;
+  }
+
+  @Override
+  public double stepsPerSecond() {
+    return stepsPerSecond;
+  }
+
+  /** YARS does not send it, so it has to come from the file, which can be JSON or XML. */
+  private static double frequency(Path file) {
+    try {
+      String text = COMMENT.matcher(Files.readString(file)).replaceAll("");
+      for (Pattern form : FREQUENCY) {
+        var found = form.matcher(text);
+        if (found.find()) {
+          return Double.parseDouble(found.group(1));
+        }
+      }
+      return USUAL_FREQUENCY;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   @Override

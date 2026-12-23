@@ -23,6 +23,11 @@ final class Section extends VBox {
           open.set(head.isSelected());
           show.run();
         });
+    open.addListener(
+        (o, a, b) -> {
+          head.setSelected(b);
+          show.run();
+        });
     show.run();
     getChildren().addAll(head, content);
   }

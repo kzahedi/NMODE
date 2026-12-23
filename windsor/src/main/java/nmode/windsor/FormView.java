@@ -2,7 +2,10 @@ package nmode.windsor;
 
 import nmode.donnington.Parameter;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -17,9 +20,22 @@ import javafx.stage.FileChooser;
 final class FormView extends VBox {
   FormView(List<Form.Field> fields) {
     super(14);
-    for (Form.Field field : fields) {
-      getChildren().add(row(field));
-    }
+    var groups = new LinkedHashMap<String, List<Form.Field>>();
+    fields.forEach(f -> groups.computeIfAbsent(f.parameter.group(), g -> new ArrayList<>()).add(f));
+    groups.forEach(
+        (group, some) -> {
+          if (group.isEmpty()) {
+            some.forEach(f -> getChildren().add(row(f)));
+          } else {
+            var column = new VBox(14);
+            some.forEach(f -> column.getChildren().add(row(f)));
+            // Whoever does not use it need not see it all.
+            boolean used = some.stream().anyMatch(f -> !f.text.get().equals(f.parameter.standard()));
+            var open = new SimpleBooleanProperty(used);
+            some.forEach(f -> f.problem.addListener((o, a, b) -> open.set(open.get() || !b.isEmpty())));
+            getChildren().add(new Section(group, open, column));
+          }
+        });
   }
 
   private static Node row(Form.Field field) {
@@ -42,6 +58,7 @@ final class FormView extends VBox {
         field.text.addListener((o, a, b) -> on.set(b.equals("true")));
         box.getChildren().add(Ui.row(8, name, Ui.space(), Ui.choice(on, b -> b ? "On" : "Off", List.of(true, false))));
       }
+      case MEASURES -> box.getChildren().addAll(name, new MeasuresEditor(field.text));
       case TEXT -> box.getChildren().addAll(name, input(field, 200));
       case FILE -> {
         TextField input = input(field, 200);
