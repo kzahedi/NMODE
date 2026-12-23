@@ -100,6 +100,8 @@ final class Session implements AutoCloseable {
         }
       };
   private Edits current;
+  /** The last one that was selected. Reading the networks of others is a waste of time. */
+  private volatile Pick newest;
   private Pick shown;
   /** Whether Run keeps its network from a file until someone selects an individual. */
   private boolean pinned;
@@ -271,8 +273,9 @@ final class Session implements AutoCloseable {
       return;
     }
     pick.set(next);
+    newest = next;
     away(
-        () -> next.item().run.genome(next.entry().id()),
+        () -> next == newest ? next.item().run.genome(next.entry().id()) : null,
         genome -> {
           if (next == pick.get()) {
             picked.set(new Picked(next, genome));
@@ -395,6 +398,7 @@ final class Session implements AutoCloseable {
   @Override
   public void close() {
     update.close();
+    newest = null;
     files.shutdown();
     try {
       files.awaitTermination(5, TimeUnit.SECONDS);

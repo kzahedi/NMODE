@@ -48,7 +48,7 @@ final class History {
   /** Someone at a point in time. */
   record Point(Entry entry, boolean firstOfAncestor) {}
 
-  /** A curve with at most one low and one high value per bucket; {@code x} counts generations. */
+  /** A curve; {@code x} counts generations. */
   record Curve(double[] x, double[] y) {}
 
   private static final int BEST = 0;
@@ -184,50 +184,41 @@ final class History {
     return high[m.ordinal()];
   }
 
+  /** The value of the fittest. If there are too many generations, the best fitness of each bucket. */
   synchronized Curve best(Measure m, int buckets) {
-    return thin(curves[BEST + m.ordinal()], buckets);
+    return thin(curves[BEST + m.ordinal()], buckets, m == Measure.FITNESS);
   }
 
+  /** The mean of everyone. If there are too many generations, the average of each bucket. */
   synchronized Curve mean(Measure m, int buckets) {
-    return thin(curves[MEAN + m.ordinal()], buckets);
+    return thin(curves[MEAN + m.ordinal()], buckets, false);
   }
 
-  /** Keeps the lowest and highest value of each bucket, so no peak disappears. */
-  private Curve thin(double[] values, int buckets) {
-    int size = Math.min(generations, 2 * buckets);
+  /** One value per bucket: the highest, so that no peak disappears, or the average. */
+  private Curve thin(double[] values, int buckets, boolean highest) {
+    int size = Math.min(generations, buckets);
     double[] x = new double[size];
     double[] y = new double[size];
     int n = 0;
-    if (generations <= 2 * buckets) {
-      for (int i = 0; i < generations; i++) {
-        n = keep(x, y, n, i, values[i]);
-      }
-    } else {
-      for (int b = 0; b < buckets; b++) {
-        int from = (int) ((long) b * generations / buckets);
-        int to = (int) ((b + 1L) * generations / buckets);
-        int min = from;
-        int max = from;
-        for (int i = from; i < to; i++) {
-          min = values[i] < values[min] ? i : min;
-          max = values[i] > values[max] ? i : max;
+    for (int b = 0; b < size; b++) {
+      int from = (int) ((long) b * generations / size);
+      int to = (int) ((b + 1L) * generations / size);
+      double sum = 0;
+      double max = Double.NEGATIVE_INFINITY;
+      int count = 0;
+      for (int i = from; i < to; i++) {
+        if (Double.isFinite(values[i])) {
+          sum += values[i];
+          max = Math.max(max, values[i]);
+          count++;
         }
-        // The last value stays the last, because its label stands beside it.
-        int second = b == buckets - 1 ? to - 1 : Math.max(min, max);
-        n = keep(x, y, n, Math.min(min, max), values[Math.min(min, max)]);
-        n = keep(x, y, n, second, values[second]);
+      }
+      if (count > 0) {
+        x[n] = to;
+        y[n++] = highest ? max : sum / count;
       }
     }
     return new Curve(Arrays.copyOf(x, n), Arrays.copyOf(y, n));
-  }
-
-  private static int keep(double[] x, double[] y, int n, int index, double value) {
-    if (!Double.isFinite(value) || n > 0 && x[n - 1] == index + 1) {
-      return n;
-    }
-    x[n] = index + 1;
-    y[n] = value;
-    return n + 1;
   }
 
   /**

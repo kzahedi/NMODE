@@ -153,8 +153,8 @@ final class EvolveView extends BorderPane {
     if (run != shown) {
       shown = run;
       if (run != null) {
-        int now = run.history().generations();
-        until.field("until").set(Integer.toString(now < MORE ? MORE : now + MORE));
+        int next = run.history().generations() + MORE;
+        until.field("until").set(Integer.toString(run.until() > 0 ? run.until() : next));
         form.fill(run.settings());
       }
     }

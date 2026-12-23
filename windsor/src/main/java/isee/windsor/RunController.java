@@ -248,6 +248,11 @@ final class RunController implements AutoCloseable {
     return state;
   }
 
+  /** The generation after which it pauses, or 0 if it has not been started here. */
+  synchronized int until() {
+    return until;
+  }
+
   /** Why it failed, or empty. */
   synchronized String problem() {
     return problem;

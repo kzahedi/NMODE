@@ -11,7 +11,7 @@ import javafx.scene.text.TextAlignment;
 
 /** Every individual of every generation as a dot, with the ancestors of the selected one as a line. */
 final class LineagePlot extends Drawing {
-  private static final double RIGHT = 84;
+  private static final double RIGHT = 92;
   private static final double TOP = 14;
   private static final double BOTTOM = 34;
   /** A new ancestor gets a dot only if it is this far from the last one. */
@@ -154,7 +154,8 @@ final class LineagePlot extends Drawing {
     for (int i = every; i <= span; i += every) {
       text(g, Integer.toString(i), x(i), h - BOTTOM + 14, TextAlignment.CENTER, theme.now().soft(), 13);
     }
-    text(g, "Generation", w - RIGHT + 12, h - BOTTOM + 14, TextAlignment.LEFT, theme.now().soft(), 13);
+    double last = x(every * (span / every)) + width(Integer.toString(span), 13) / 2;
+    text(g, "Generation", Math.max(w - RIGHT + 12, last + 8), h - BOTTOM + 14, TextAlignment.LEFT, theme.now().soft(), 13);
   }
 
   /** Returns the height at which it ends. */

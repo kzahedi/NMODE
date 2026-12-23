@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import isee.wallingford.RunFolder.Entry;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -84,23 +85,18 @@ class HistoryTest {
   void thinnedCurveKeepsPeaksAndTheEnd() {
     var history = new History();
     for (int g = 1; g <= 9999; g++) {
-      double fitness = g == 4321 ? 1000 : g == 7777 ? -50 : g / 10_000.0;
+      double fitness = g == 4321 ? 1000 : g % 2;
       history.add(List.of(new Entry(g, g, g - 1, g, fitness, fitness, 1, 0, 0)));
     }
-    History.Curve curve = history.best(History.Measure.FITNESS, 300);
-    assertTrue(curve.x().length <= 600);
-    double max = 0;
-    double min = 0;
-    for (int i = 0; i < curve.x().length; i++) {
-      max = Math.max(max, curve.y()[i]);
-      min = Math.min(min, curve.y()[i]);
-      assertTrue(i == 0 || curve.x()[i] > curve.x()[i - 1]);
-    }
-    assertEquals(1000, max);
-    assertEquals(-50, min);
-    assertEquals(9999, curve.x()[curve.x().length - 1]);
+    History.Curve best = history.best(History.Measure.FITNESS, 300);
+    assertEquals(300, best.x().length);
+    assertEquals(9999, best.x()[299]);
+    assertEquals(1000, Arrays.stream(best.y()).max().orElseThrow());
+    assertEquals(1, Arrays.stream(best.y()).min().orElseThrow());
+    History.Curve mean = history.mean(History.Measure.FITNESS, 300);
+    assertEquals(0.5, mean.y()[0], 0.02);
     assertEquals(1000, history.high(History.Measure.FITNESS));
-    assertEquals(-50, history.low(History.Measure.FITNESS));
+    assertEquals(0, history.low(History.Measure.FITNESS));
   }
 
   @Test
