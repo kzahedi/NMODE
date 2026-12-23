@@ -1,0 +1,208 @@
+{
+  "yars": {
+    "version": "0.8.41",
+    "simulator": {
+      "frequency": 100,
+      "solver_iterations": 100
+    },
+    "screens": {
+      "screen": {
+        "capture": false,
+        "follow": true,
+        "name": "main",
+        "show": true,
+        "resolution_name": "720p",
+        "camera": {
+          "position": {
+            "x": 7.0,
+            "y": 0.0,
+            "z": 2.0
+          },
+          "lookAt": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.0
+          }
+        },
+        "osd": {
+          "time": {
+            "colour": "#800040",
+            "font": "Time",
+            "size": 25
+          },
+          "robot": {
+            "colour": "#FFFF00",
+            "font": "Robot",
+            "size": 25
+          }
+        }
+      },
+      "sky_name": "YARS/CloudySky",
+      "cameras": {
+        "orbit": {
+          "speed": -0.5,
+          "lookAtX": {
+            "d": 0.002,
+            "i": 0.001,
+            "p": 0.25
+          },
+          "lookAtY": {
+            "d": 0.002,
+            "i": 0.001,
+            "p": 0.25
+          },
+          "lookAtZ": {
+            "d": 0.0,
+            "i": 0.0,
+            "p": 0.0
+          },
+          "fromX": {
+            "d": 0.0002,
+            "i": 0.0001,
+            "p": 0.5
+          },
+          "fromY": {
+            "d": 0.0002,
+            "i": 0.0001,
+            "p": 0.5
+          },
+          "fromZ": {
+            "d": 0.0,
+            "i": 0.0,
+            "p": 0.0
+          }
+        }
+      },
+      "followables": {
+        "followable_name": "main body"
+      }
+    },
+    "environment": {
+      "name": "env",
+      "ground": {
+        "visualisation": {
+          "texture_name": "YARS/DryGround"
+        }
+      }
+    },
+    "robots": [
+      {
+        "$include": "robots/hexapod-12dof.json",
+        "controller": {
+          "frequency": 10,
+          "module": "TCPIP",
+          "parameter": [
+            {
+              "name": "port",
+              "value": 9500
+            },
+            {
+              "name": "debug",
+              "value": false
+            }
+          ]
+        }
+      }
+    ],
+    "traces": {
+      "trace": [
+        {
+          "length": 15,
+          "max": 1000,
+          "particles": false,
+          "project": "xy",
+          "target": "main body",
+          "time": 20,
+          "init": {
+            "colour": "#009cff",
+            "size": 0.05
+          },
+          "final": {
+            "colour": "#009cff00",
+            "size": 0.0
+          },
+          "offset": {
+            "local": true,
+            "z": 0.05
+          }
+        },
+        {
+          "length": 15,
+          "max": 1000,
+          "particles": false,
+          "target": "front left femur",
+          "time": 20,
+          "init": {
+            "colour": "#95aeca",
+            "size": 0.05
+          },
+          "final": {
+            "colour": "#95aeca00",
+            "size": 0.0
+          },
+          "offset": {
+            "local": true,
+            "z": 0.0
+          }
+        },
+        {
+          "length": 15,
+          "max": 1000,
+          "particles": false,
+          "target": "front left tarsus",
+          "time": 20,
+          "init": {
+            "colour": "#668092",
+            "size": 0.05
+          },
+          "final": {
+            "colour": "#66809200",
+            "size": 0.0
+          },
+          "offset": {
+            "local": true,
+            "z": 0.0
+          }
+        },
+        {
+          "length": 15,
+          "max": 1000,
+          "particles": false,
+          "target": "front right femur",
+          "time": 20,
+          "init": {
+            "colour": "#95aeca",
+            "size": 0.05
+          },
+          "final": {
+            "colour": "#95aeca00",
+            "size": 0.0
+          },
+          "offset": {
+            "local": true,
+            "z": 0.0
+          }
+        },
+        {
+          "length": 15,
+          "max": 1000,
+          "particles": false,
+          "target": "front right tarsus",
+          "time": 20,
+          "init": {
+            "colour": "#668092",
+            "size": 0.05
+          },
+          "final": {
+            "colour": "#66809200",
+            "size": 0.0
+          },
+          "offset": {
+            "local": true,
+            "z": 0.0
+          }
+        }
+      ]
+    }
+  }
+}
