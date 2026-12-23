@@ -22,6 +22,7 @@ final class NetworkView extends Drawing {
   private String[] names = {};
   private double[] outputs;
   private double[] weights;
+  private double[] shares;
   private Part chosen;
   private Part hover;
   private NetworkLayout places;
@@ -64,6 +65,12 @@ final class NetworkView extends Drawing {
     }
   }
 
+  /** Draws neurons with a larger share (0 to 1) larger and darker, instead of their output. */
+  void showShares(double[] newShares) {
+    shares = newShares;
+    redraw();
+  }
+
   void choose(Part part) {
     chosen = part;
     redraw();
@@ -82,7 +89,14 @@ final class NetworkView extends Drawing {
         }
       }
     }
-    places = NetworkLayout.of(genome, w, h, before, after, small ? 8 : 20, small ? 7 : 17);
+    if (shares == null) {
+      places = NetworkLayout.of(genome, w, h, before, after, small ? 8 : 20, small ? 7 : 17);
+      return;
+    }
+    places = NetworkLayout.of(genome, w, h, before + 8, after + 8, 28, 26);
+    for (int i = 0; i < shares.length; i++) {
+      places.radius()[i] *= 0.3 + 0.7 * shares[i];
+    }
   }
 
   private double weight(int synapse) {
@@ -210,7 +224,7 @@ final class NetworkView extends Drawing {
     double rim = marked ? 5 : Math.min(2, r / 3);
     g.setFill(marked ? theme.now().select().deriveColor(0, 1, 1, 0.5) : theme.now().panel());
     g.fillOval(x - r - rim, y - r - rim, 2 * (r + rim), 2 * (r + rim));
-    g.setFill(outputs == null || i >= outputs.length ? theme.now().line() : theme.signed(outputs[i]));
+    g.setFill(shares != null ? theme.amount(shares[i]) : outputs == null || i >= outputs.length ? theme.now().line() : theme.signed(outputs[i]));
     g.fillOval(x - r, y - r, 2 * r, 2 * r);
     g.setStroke(theme.now().ink());
     g.setLineWidth(r < 8 ? 1 : 1.4);

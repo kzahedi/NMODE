@@ -44,17 +44,19 @@ final class Runs {
     // Everything is checked before the folder is made.
     long generations = arguments.whole("generations", GENERATIONS);
     double target = target(arguments);
-    try (var evolution = new Evolution(config, threads(arguments))) {
-      RunFolder run = RunFolder.create(folder, config, Tasks::named);
+    try (var evolution = new Evolution(config, threads(arguments));
+        RunFolder run = RunFolder.create(folder, config, Tasks::named)) {
       go(run, evolution, generations, target);
     }
   }
 
   void resume(List<String> args) throws IOException, InterruptedException {
     var arguments = new Arguments(args, List.of("generations", "target", "threads"));
-    RunFolder run = RunFolder.open(Path.of(arguments.next("the folder of the run")), Tasks::named);
+    Path folder = Path.of(arguments.next("the folder of the run"));
     arguments.end();
-    try (Evolution evolution = run.resume(threads(arguments))) {
+    int threads = threads(arguments);
+    try (RunFolder run = RunFolder.open(folder, Tasks::named);
+        Evolution evolution = run.resume(threads)) {
       int now = evolution.state().generation();
       out.println("Goes on after generation " + now);
       go(run, evolution, arguments.whole("generations", now + GENERATIONS), target(arguments));

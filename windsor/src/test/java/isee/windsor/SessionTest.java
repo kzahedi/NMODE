@@ -86,7 +86,7 @@ class SessionTest {
     assertFalse(session.setup.get());
     Entry best = in(() -> session.pick.get().entry());
     assertEquals(History.fittest(session.run().latest()), best);
-    does(session::runPick);
+    does(() -> session.openPick(Session.Mode.RUN));
     until("Run has it", () -> session.subject.get() != null);
     assertEquals("Individual " + best.id(), session.subject.get().name());
     session.player.speed(100);
@@ -149,7 +149,7 @@ class SessionTest {
   void openedNetworkFindsItsTaskAndStaysInRun() throws Exception {
     evolve("run-1", 2);
     Path file = temp.resolve("saved.json");
-    does(session::runPick);
+    does(() -> session.openPick(Session.Mode.RUN));
     until("Run has it", () -> session.subject.get() != null);
     does(
         () -> {
@@ -167,7 +167,7 @@ class SessionTest {
     does(() -> session.mode.set(Session.Mode.RUN));
     Thread.sleep(100);
     assertEquals("saved.json", in(() -> session.subject.get().name()));
-    does(session::runPick);
+    does(() -> session.openPick(Session.Mode.RUN));
     until("the individual is back", () -> session.subject.get().name().startsWith("Individual"));
   }
 
@@ -193,7 +193,7 @@ class SessionTest {
   @Test
   void changesToANetworkAreRemembered() throws Exception {
     evolve("run-1", 2);
-    does(session::runPick);
+    does(() -> session.openPick(Session.Mode.RUN));
     until("Run has it", () -> session.subject.get() != null);
     Subject first = session.subject.get();
     does(() -> session.edits().bias(0, 0.5));

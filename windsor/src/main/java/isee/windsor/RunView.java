@@ -54,6 +54,9 @@ final class RunView extends BorderPane {
   private final Button undoAll = Ui.button("Undo all", "plain", this::undoAll);
   private final Button save = Ui.button("Save", "plain", () -> save("Network", "json"));
   private final Button export = Ui.button("Export", "plain", () -> save("Graph or C code", "gml", "c"));
+  private final Button analyse;
+  /** Whether the network has been loaded while another part of the window was open. */
+  private boolean fresh;
   private final ObjectProperty<Double> speed = new SimpleObjectProperty<>(1.0);
   private final ObjectProperty<TracesView.Kind> kind = new SimpleObjectProperty<>(TracesView.Kind.BODY);
   private final BooleanProperty taskOpen = new SimpleBooleanProperty(false);
@@ -76,6 +79,7 @@ final class RunView extends BorderPane {
     this.session = session;
     this.theme = theme;
     player = session.player;
+    analyse = Ui.button("Analyse", "plain", () -> session.mode.set(Session.Mode.ANALYSE));
     scene = new SceneView(theme);
     traces = new TracesView(theme, player.traces());
     network = new NetworkView(theme, 440, 400, false, this::choose);
@@ -93,7 +97,7 @@ final class RunView extends BorderPane {
         Ui.pair(
             new VBox(title, origin),
             Ui.row(
-                10, Ui.button("Open network", "plain", this::open),
+                10, Ui.button("Open network", "plain", () -> open(this, session)), analyse,
                 Ui.choice(speed, RunView::speedName, List.of(0.25, 1.0, 4.0))));
     var seedName = Ui.label("Seed", "soft");
     seedName.setMinWidth(USE_PREF_SIZE);
@@ -127,6 +131,13 @@ final class RunView extends BorderPane {
 
     session.subject.addListener((o, a, b) -> load());
     session.mode.addListener((o, a, b) -> timing());
+    session.edited.addListener(
+        (o, a, b) -> {
+          network.show(session.edits().now(), names);
+          showSeed(session.subject.get().seed());
+          showChanges();
+          showDetails();
+        });
     load();
   }
 
@@ -137,6 +148,10 @@ final class RunView extends BorderPane {
   private void timing() {
     if (session.mode.get() == Session.Mode.RUN) {
       timer.start();
+      if (fresh) {
+        player.play();
+        fresh = false;
+      }
     } else {
       timer.stop();
       player.pause();
@@ -223,7 +238,7 @@ final class RunView extends BorderPane {
   private void load() {
     Subject subject = session.subject.get();
     boolean there = subject != null;
-    for (Node node : List.of(scene, seed, play, step, again, other, undo, undoAll, save, export, push)) {
+    for (Node node : List.of(scene, seed, play, step, again, other, undo, undoAll, save, export, push, analyse)) {
       node.setDisable(!there);
     }
     Ui.show(hint, !there);
@@ -239,7 +254,10 @@ final class RunView extends BorderPane {
       names = NeuronNames.of(subject.genome(), null);
       network.show(session.edits().now(), names);
       showSeed(subject.seed());
-      player.play();
+      fresh = session.mode.get() != Session.Mode.RUN;
+      if (!fresh) {
+        player.play();
+      }
     }
     network.choose(null);
     showDetails();
@@ -425,10 +443,11 @@ final class RunView extends BorderPane {
         14, Ui.choice(choice, t -> Words.label(t.name()), Tasks.all()), new FormView(taskForm.fields()), use);
   }
 
-  private void open() {
+  /** Asks for a network file. */
+  static void open(Node in, Session session) {
     var chooser = new FileChooser();
     chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Networks", "*.json", "*.xml"));
-    File file = chooser.showOpenDialog(getScene().getWindow());
+    File file = chooser.showOpenDialog(in.getScene().getWindow());
     if (file != null) {
       session.openNetwork(file.toPath());
     }

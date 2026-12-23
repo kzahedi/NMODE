@@ -81,7 +81,10 @@ final class Session implements AutoCloseable {
   final StringProperty message = new SimpleStringProperty("");
   /** Counts up whenever something in one of the runs has changed. */
   final IntegerProperty news = new SimpleIntegerProperty();
+  /** Counts up whenever the network in Run was changed from outside Run. */
+  final IntegerProperty edited = new SimpleIntegerProperty();
   final Player player = new Player();
+  final Analysis analysis;
   final Path folder;
   int threads;
 
@@ -116,6 +119,7 @@ final class Session implements AutoCloseable {
     this.tasks = tasks;
     this.window = window;
     update = new Later(window, UPDATE, this::update);
+    analysis = new Analysis(threads, window);
     mode.addListener((o, a, b) -> showPick());
     follow.addListener((o, a, b) -> followBest());
   }
@@ -261,10 +265,10 @@ final class Session implements AutoCloseable {
     choose(new Pick(item.get(), entry));
   }
 
-  /** Opens the selected individual in Run. */
-  void runPick() {
+  /** Opens the selected individual in Run or Analyse. */
+  void openPick(Mode in) {
     pinned = false;
-    mode.set(Mode.RUN);
+    mode.set(in);
     showPick();
   }
 
@@ -285,11 +289,11 @@ final class Session implements AutoCloseable {
         this::say);
   }
 
-  /** Puts the selected individual into Run, as soon as both are there. */
+  /** Puts the selected individual into Run and Analyse, as soon as both are there. */
   private void showPick() {
     Pick now = pick.get();
     Picked there = picked.get();
-    if (pinned || mode.get() != Mode.RUN || now == null || now == shown || there == null || there.pick() != now) {
+    if (pinned || mode.get() == Mode.EVOLVE || now == null || now == shown || there == null || there.pick() != now) {
       return;
     }
     if (shown != null && shown.item() == now.item() && same(shown.entry(), now.entry())) {
@@ -327,6 +331,37 @@ final class Session implements AutoCloseable {
     return current;
   }
 
+  /** Changes several values of the network in Run and starts it from the beginning. */
+  void runLike(Genome changed) {
+    current.all(changed);
+    player.change(changed);
+    player.restart(subject.get().seed());
+    player.play();
+    edited.set(edited.get() + 1);
+    mode.set(Mode.RUN);
+  }
+
+  /**
+   * The names of the neurons with those of the simulator, as soon as it has started.
+   *
+   * @param then not called if there is another network by then
+   */
+  void names(Consumer<String[]> then) {
+    Subject now = subject.get();
+    away(
+        () -> {
+          player.settle();
+          Frame frame = player.frame();
+          return NeuronNames.of(now.genome(), frame == null ? null : frame.spec());
+        },
+        names -> {
+          if (subject.get() == now) {
+            then.accept(names);
+          }
+        },
+        problem -> {});
+  }
+
   /** Runs a network from a file, in the present task if it fits, otherwise in the first task that does. */
   void openNetwork(Path file) {
     var candidates = new ArrayList<Fit>();
@@ -348,7 +383,9 @@ final class Session implements AutoCloseable {
           pinned = true;
           shown = null;
           show(next);
-          mode.set(Mode.RUN);
+          if (mode.get() == Mode.EVOLVE) {
+            mode.set(Mode.RUN);
+          }
         },
         this::say);
   }
@@ -374,15 +411,24 @@ final class Session implements AutoCloseable {
     return candidates.getFirst();
   }
 
+  /** Writes something to a file. */
+  interface Writing {
+    void to(Path file) throws IOException;
+  }
+
   /** Writes the network in Run with its changes. */
   void save(Path file) {
     Genome genome = edits().now();
+    save(file, to -> NetworkFiles.write(genome, to));
+  }
+
+  void save(Path file, Writing writing) {
     away(
         () -> {
           if (Files.isDirectory(file)) {
             throw new IOException(file + " is a folder");
           }
-          NetworkFiles.write(genome, file);
+          writing.to(file);
           return file;
         },
         done -> say("Saved " + done.getFileName()),
@@ -398,6 +444,7 @@ final class Session implements AutoCloseable {
   @Override
   public void close() {
     update.close();
+    analysis.close();
     newest = null;
     files.shutdown();
     try {

@@ -44,6 +44,7 @@ public final class Windsor extends Application {
   private Session session;
   private EvolveView evolve;
   private RunView run;
+  private AnalyseView analyse;
 
   public static void main(String[] args) {
     launch(args);
@@ -65,7 +66,8 @@ public final class Windsor extends Application {
     run = new RunView(session, theme);
     views.put(Session.Mode.EVOLVE, evolve);
     views.put(Session.Mode.RUN, run);
-    // The third part goes here: views.put(Session.Mode.ANALYSE, ...). It gets its tab and its key by itself.
+    analyse = new AnalyseView(session, theme);
+    views.put(Session.Mode.ANALYSE, analyse);
 
     root.setTop(top());
     root.setLeft(sidebar());
@@ -88,7 +90,7 @@ public final class Windsor extends Application {
     if (pictures != null) {
       stage.setOpacity(0);
       stage.show();
-      new Pictures(stage, session, theme, evolve, run, Path.of(pictures)).start();
+      new Pictures(stage, session, theme, evolve, run, analyse, Path.of(pictures)).start();
       return;
     }
     stage.show();
@@ -237,7 +239,10 @@ public final class Windsor extends Application {
     var card =
         Ui.column(
             8, "chosen", Ui.label("Selected", "soft"), name, picture, facts,
-            Ui.row(12, Ui.button("Run it", "plain", session::runPick), best));
+            Ui.row(
+                8, Ui.button("Run it", "plain", () -> session.openPick(Session.Mode.RUN)),
+                Ui.button("Analyse it", "plain", () -> session.openPick(Session.Mode.ANALYSE))),
+            best);
     best.visibleProperty().bind(session.follow.not());
     Runnable show =
         () -> {

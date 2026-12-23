@@ -26,7 +26,7 @@ final class LineagePlot extends Drawing {
 
   // As drawn last.
   private List<History.Slice> slices = List.of();
-  private Axis axis = Axis.of(0, 1, 4, false);
+  private Scale axis = Scale.of(0, 1, 4, false);
   private int generations;
   private double left = 46;
 
@@ -108,7 +108,7 @@ final class LineagePlot extends Drawing {
     History.Measure m = measure.get();
     generations = history.generations();
     slices = history.slices();
-    axis = Axis.of(history.low(m), history.high(m), 4, m != History.Measure.FITNESS);
+    axis = Scale.of(history.low(m), history.high(m), 4, m != History.Measure.FITNESS);
     axes(g, w, h);
     if (generations == 0) {
       return;
@@ -150,7 +150,7 @@ final class LineagePlot extends Drawing {
     int span = Math.max(40, generations);
     double wide = width(Integer.toString(span), 13) + 24;
     int most = (int) Math.max(1, (w - left - RIGHT) / wide);
-    int every = (int) Axis.of(0, span, Math.min(8, most), true).step();
+    int every = (int) Scale.of(0, span, Math.min(8, most), true).step();
     for (int i = every; i <= span; i += every) {
       text(g, Integer.toString(i), x(i), h - BOTTOM + 14, TextAlignment.CENTER, theme.now().soft(), 13);
     }

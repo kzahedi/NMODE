@@ -15,13 +15,14 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class RunFolderTest {
   private static final List<String> FILES =
       List.of(
-          "config.json", "generations.csv", "individuals.csv", "networks.jsonl", "best.json", "checkpoint.json");
+          "config.json", "generations.csv", "individuals.csv", "networks.jsonl", "best.json", "checkpoint.json", "lock");
 
   @TempDir Path temp;
 
@@ -46,10 +47,16 @@ class RunFolderTest {
     try (var evolution = new Evolution(config(), threads)) {
       run(folder, evolution, generations);
     }
+    folder.close();
     return folder;
   }
 
   private static void assertSameFiles(Path expected, Path actual) throws IOException {
+    for (Path folder : List.of(expected, actual)) {
+      try (var files = Files.list(folder)) {
+        assertEquals(new HashSet<>(FILES), files.map(f -> f.getFileName().toString()).collect(Collectors.toSet()));
+      }
+    }
     for (String file : FILES) {
       assertArrayEquals(
           Files.readAllBytes(expected.resolve(file)), Files.readAllBytes(actual.resolve(file)), file);
@@ -165,6 +172,57 @@ class RunFolderTest {
     String text = "{\"format\":\"isee-run\",\"version\":1,\"task\":{\"name\":\"follow\"}," + entry + "}";
     var e = assertThrows(IOException.class, () -> RunFolder.readConfig(text, "my.json", n -> new Follow()));
     assertTrue(e.getMessage().contains(expected) && e.getMessage().startsWith("my.json"), e.getMessage());
+  }
+
+  @Test
+  void onlyOneAtATimeEvolvesARun() throws Exception {
+    RunFolder first = RunFolder.create(temp.resolve("run"), config(), n -> new Follow());
+    RunFolder second = RunFolder.open(first.path(), n -> new Follow());
+    try (var evolution = new Evolution(config(), 1)) {
+      run(first, evolution, 2);
+      var e = assertThrows(IOException.class, () -> second.resume(1));
+      assertTrue(e.getMessage().contains("in use"), e.getMessage());
+      assertEquals(2, second.individuals().getLast().generation());
+      run(first, evolution, 1);
+    }
+    first.close();
+    try (second;
+        var evolution = second.resume(1)) {
+      assertEquals(3, evolution.state().generation());
+    }
+  }
+
+  /** The other program is a real one, because locks within one program work differently. */
+  @Test
+  void crashOfAnotherProgramDoesNotBlockTheRun() throws Exception {
+    RunFolder folder = complete("run", 1, 2);
+    Path source = temp.resolve("Holder.java");
+    Files.writeString(
+        source,
+        """
+        void main(String[] args) throws Exception {
+          var file = new java.io.RandomAccessFile(args[0], "rw");
+          System.out.println(file.getChannel().tryLock() != null);
+          Thread.sleep(60_000);
+        }
+        """);
+    Process other =
+        new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(), source.toString(),
+                folder.path().resolve("lock").toString())
+            .redirectErrorStream(true)
+            .start();
+    try (var out = other.inputReader()) {
+      assertEquals("true", out.readLine());
+      assertThrows(IOException.class, () -> folder.resume(1));
+      assertThrows(IOException.class, () -> folder.resume(1));
+    } finally {
+      other.destroyForcibly().waitFor();
+    }
+    try (folder;
+        var evolution = folder.resume(1)) {
+      assertEquals(2, evolution.state().generation());
+    }
   }
 
   @Test

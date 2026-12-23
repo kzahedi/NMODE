@@ -1,6 +1,10 @@
 package isee.windsor;
 
 import isee.cholsey.Genome;
+import isee.cholsey.NeuronGene;
+import isee.cholsey.NeuronType;
+import isee.cholsey.SynapseGene;
+import isee.cholsey.Transfer;
 import isee.donnington.Environment;
 import isee.donnington.Parameter;
 import isee.donnington.Spec;
@@ -17,13 +21,17 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Random;
 import java.util.function.BooleanSupplier;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.stage.Stage;
 import javafx.util.Duration;
@@ -85,16 +93,19 @@ final class Pictures {
   private final Theme theme;
   private final EvolveView evolve;
   private final RunView run;
+  private final AnalyseView analyse;
   private final Path folder;
   private final Queue<Act> acts = new ArrayDeque<>();
   private int number;
 
-  Pictures(Stage stage, Session session, Theme theme, EvolveView evolve, RunView run, Path folder) {
+  Pictures(
+      Stage stage, Session session, Theme theme, EvolveView evolve, RunView run, AnalyseView analyse, Path folder) {
     this.stage = stage;
     this.session = session;
     this.theme = theme;
     this.evolve = evolve;
     this.run = run;
+    this.analyse = analyse;
     this.folder = folder;
   }
 
@@ -111,7 +122,7 @@ final class Pictures {
     act("", () -> session.pick(someone(40)), 0.8);
     picture("evolve-synapses", () -> choose("Synapses"), 0.5, false);
     act("", () -> session.follow.set(true), 0.8);
-    picture("run", session::runPick, 3.5, true);
+    picture("run", () -> session.openPick(Session.Mode.RUN), 3.5, true);
     picture("run-weight", () -> run.choose(new NetworkView.Part(false, 0)), 0.5, true);
     picture(
         "run-neuron",
@@ -122,9 +133,21 @@ final class Pictures {
         0.5, false);
     picture("run-plain", this::plain, 2, false);
     act("", () -> choose("Sensors and motors"), 0.1);
+    act("", () -> session.openPick(Session.Mode.ANALYSE), 0.3);
+    for (Tool tool : List.of(Tool.TRANSIENTS, Tool.BIFURCATION, Tool.PERIODS)) {
+      analysis("pole", tool, false);
+    }
+    act("", () -> analyse("Two neurons", "The chaotic network by F. Pasemann", chaos()), 0.3);
+    for (Tool tool : Tool.values()) {
+      analysis("chaos", tool, tool == Tool.BIFURCATION || tool == Tool.PERIODS);
+    }
+    act("", () -> analyse("12 neurons", "Random, with 43 synapses", twelve()), 0.3);
+    for (Tool tool : Tool.values()) {
+      analysis("twelve", tool, tool == Tool.BASINS || tool == Tool.TRANSIENTS);
+    }
     act("", () -> session.mode.set(Session.Mode.EVOLVE), 0.1);
     evolution("3", 25);
-    picture("run-3-segments", session::runPick, 1.0, false);
+    picture("run-3-segments", () -> session.openPick(Session.Mode.RUN), 1.0, false);
     next();
   }
 
@@ -152,6 +175,42 @@ final class Pictures {
   /** The best of an early generation. */
   private isee.wallingford.RunFolder.Entry someone(int generation) {
     return session.run().history().slices().get(generation - 1).everyone().getFirst();
+  }
+
+  private void analysis(String network, Tool tool, boolean small) {
+    acts.add(
+        new Act(
+            "",
+            () -> session.analysis.tool.set(tool),
+            () -> session.analysis.outcome.get() != null && !session.analysis.calculator().busy().get(),
+            0.4));
+    picture("analyse-" + network + "-" + tool.label.toLowerCase(Locale.ROOT).replace(' ', '-'), () -> {}, 0.1, small);
+  }
+
+  private void analyse(String name, String origin, Genome genome) {
+    Subject now = session.subject.get();
+    session.show(new Subject(name, origin, genome, now.task(), now.settings(), true, 1, "1"));
+  }
+
+  private static Genome chaos() {
+    return Genome.of(
+        Transfer.SIGMOID,
+        List.of(NeuronGene.of(NeuronType.OUTPUT).withBias(-2.6), NeuronGene.of(NeuronType.OUTPUT).withBias(3)),
+        List.of(SynapseGene.of(0, 0, -20), SynapseGene.of(1, 0, 6), SynapseGene.of(0, 1, -6)));
+  }
+
+  private static Genome twelve() {
+    var random = new Random(2);
+    var neurons = new ArrayList<NeuronGene>();
+    for (int i = 0; i < 12; i++) {
+      NeuronType type = i < 4 ? NeuronType.INPUT : i == 4 ? NeuronType.OUTPUT : NeuronType.HIDDEN;
+      neurons.add(NeuronGene.of(type).withBias(type == NeuronType.INPUT ? 0 : random.nextGaussian()));
+    }
+    var synapses = new ArrayList<SynapseGene>();
+    for (int i = 0; i < 43; i++) {
+      synapses.add(SynapseGene.of(random.nextInt(12), 4 + random.nextInt(8), 2.5 * random.nextGaussian()));
+    }
+    return Genome.of(Transfer.TANH, neurons, synapses);
   }
 
   private void plain() {
@@ -223,17 +282,20 @@ final class Pictures {
   }
 
   private void save(String name) {
-    var image = stage.getScene().snapshot(null);
+    try {
+      ImageIO.write(copy(stage.getScene().snapshot(null)), "png", folder.resolve(name).toFile());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  static BufferedImage copy(Image image) {
     int w = (int) image.getWidth();
     int h = (int) image.getHeight();
     int[] pixels = new int[w * h];
     image.getPixelReader().getPixels(0, 0, w, h, PixelFormat.getIntArgbInstance(), pixels, 0, w);
     var copy = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
     copy.setRGB(0, 0, w, h, pixels, 0, w);
-    try {
-      ImageIO.write(copy, "png", folder.resolve(name).toFile());
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    return copy;
   }
 }

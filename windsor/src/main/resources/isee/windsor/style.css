@@ -69,6 +69,22 @@
 .slider .thumb { -fx-background-color: -ink; -fx-background-radius: 8; -fx-padding: 7; }
 .slider:focused .thumb { -fx-background-color: -select; }
 
+.tools .toggle-button { -fx-alignment: center-left; -fx-padding: 8 12; -fx-text-fill: -soft; }
+.tools .toggle-button:hover { -fx-text-fill: -ink; }
+.tools .toggle-button:selected { -fx-background-color: -line; -fx-text-fill: -ink; -fx-font-family: "Barlow Medium"; }
+.point { -fx-border-color: -select; -fx-border-width: 0 0 0 3; -fx-padding: 2 0 2 12; }
+.combo-box { -fx-background-color: -panel; -fx-background-radius: 5; -fx-border-color: -faint; -fx-border-radius: 5; -fx-padding: 0; }
+.combo-box:focused { -fx-border-color: -select; }
+.combo-box .list-cell { -fx-background-color: transparent; -fx-text-fill: -ink; -fx-padding: 5 8; }
+.combo-box .arrow-button { -fx-background-color: transparent; -fx-padding: 0 9; }
+.combo-box .arrow { -fx-background-color: -soft; }
+.combo-box-popup .list-view { -fx-background-color: -panel; -fx-border-color: -faint; -fx-padding: 2; }
+.combo-box-popup .list-cell { -fx-background-color: -panel; -fx-text-fill: -ink; -fx-padding: 5 8; }
+.combo-box-popup .list-cell:hover { -fx-background-color: -ground; }
+.combo-box-popup .list-cell:selected { -fx-background-color: -select; -fx-text-fill: -panel; }
+.progress-bar .track { -fx-background-color: -line; -fx-background-radius: 3; -fx-background-insets: 0; }
+.progress-bar .bar { -fx-background-color: -ink; -fx-background-radius: 3; -fx-background-insets: 0; -fx-padding: 3; }
+
 .scroll-pane, .scroll-pane > .viewport { -fx-background-color: -panel; -fx-background: -panel; -fx-padding: 0; }
 .ground, .ground > .viewport { -fx-background-color: -ground; -fx-background: -ground; }
 .scroll-bar { -fx-background-color: transparent; -fx-pref-width: 9; }

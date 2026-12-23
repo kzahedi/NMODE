@@ -2,12 +2,15 @@ package isee.windsor;
 
 import javafx.application.Platform;
 import javafx.geometry.VPos;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.WritableImage;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
+import javafx.scene.transform.Transform;
 
 /**
  * A resizable drawing in two layers. The lower one is for what takes long and changes seldom, the upper one for what
@@ -51,6 +54,19 @@ abstract class Drawing extends Region {
               drawAboveNow();
             }
           });
+    }
+  }
+
+  /** A picture of the lower layer only, twice as fine as on the screen. */
+  final WritableImage picture() {
+    var settings = new SnapshotParameters();
+    settings.setTransform(Transform.scale(2, 2));
+    settings.setFill(theme.now().ground());
+    upper.setVisible(false);
+    try {
+      return snapshot(settings, null);
+    } finally {
+      upper.setVisible(true);
     }
   }
 

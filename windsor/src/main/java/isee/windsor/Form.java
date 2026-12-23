@@ -99,6 +99,11 @@ final class Form {
     }
   }
 
+  /** Types these values, as a person would. */
+  void type(Values values) {
+    fields.values().forEach(f -> f.set(values.text(f.parameter.name())));
+  }
+
   /** Types the standard value into every field. */
   void standard() {
     fields.values().forEach(f -> f.set(f.parameter.standard()));
@@ -129,6 +134,17 @@ final class Form {
       }
     }
     return false;
+  }
+
+  /** Marks a field for a mistake that shows only together with another one, until something is typed. */
+  void mark(String name, String problem) {
+    field(name).problem.set(problem);
+    count();
+  }
+
+  /** Looks at every field again, so that old marks go. */
+  void check() {
+    fields.values().forEach(Field::check);
   }
 
   private void count() {
