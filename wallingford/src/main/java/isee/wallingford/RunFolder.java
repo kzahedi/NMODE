@@ -449,32 +449,45 @@ public final class RunFolder {
   }
 
   private void cut(String file, int lastGeneration) throws IOException {
-    var kept = new ArrayList<String>();
-    for (String line : Files.readAllLines(folder.resolve(file))) {
-      String first = line.substring(0, Math.max(0, line.indexOf(',')));
-      if (kept.isEmpty() || !first.isEmpty() && Integer.parseInt(first) <= lastGeneration) {
-        kept.add(line);
-      }
-    }
-    replace(file, String.join("\n", kept) + "\n");
+    keep(
+        file,
+        line -> {
+          String first = line.substring(0, Math.max(0, line.indexOf(',')));
+          return first.equals("generation") || !first.isEmpty() && Integer.parseInt(first) <= lastGeneration;
+        });
   }
 
   private void cutNetworks(long nextId) throws IOException {
-    var kept = new StringBuilder();
-    for (String line : Files.readAllLines(folder.resolve("networks.jsonl"))) {
-      int comma = line.indexOf(',');
-      // A crash can leave half a line at the end.
-      if (line.endsWith("}") && Long.parseLong(line.substring("{\"id\":".length(), comma)) < nextId) {
-        kept.append(line).append('\n');
+    // A crash can leave half a line at the end.
+    keep(
+        "networks.jsonl",
+        line ->
+            line.endsWith("}") && Long.parseLong(line.substring("{\"id\":".length(), line.indexOf(','))) < nextId);
+  }
+
+  /** Removes all other lines. Reads and writes one at a time, because the files of a long run are large. */
+  private void keep(String name, Predicate<String> wanted) throws IOException {
+    Path temporary = folder.resolve(name + ".new");
+    try (var in = Files.newBufferedReader(folder.resolve(name));
+        var out = Files.newBufferedWriter(temporary)) {
+      for (String line = in.readLine(); line != null; line = in.readLine()) {
+        if (wanted.test(line)) {
+          out.write(line);
+          out.write('\n');
+        }
       }
     }
-    replace("networks.jsonl", kept.toString());
+    swap(temporary, name);
   }
 
   /** Writes beside the file and then swaps, so that a crash leaves the old or the new one, never half of it. */
   private void replace(String name, String text) throws IOException {
     Path temporary = folder.resolve(name + ".new");
     Files.writeString(temporary, text, StandardCharsets.UTF_8);
+    swap(temporary, name);
+  }
+
+  private void swap(Path temporary, String name) throws IOException {
     Path target = folder.resolve(name);
     try {
       Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
