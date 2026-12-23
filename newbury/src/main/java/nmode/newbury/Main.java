@@ -24,6 +24,7 @@ public final class Main {
              --start <network>              begins with this network
              --transfer tanh|sigmoid  --synapses conventional|dynamic  --rule <name>
              --mirror <word>/<word>, like left/right: both sides share one controller
+             --modules <file>: a plan of modules, or an .xml file of the first NMODE
         nmode resume <folder>                goes on with a run
              --generations <n>              until this generation (200 more)
              --target <fitness>  --threads <n>

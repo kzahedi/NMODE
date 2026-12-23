@@ -34,7 +34,7 @@ class MirrorTest {
   }
 
   private static Genome empty() {
-    return NetworkPlan.STANDARD.first(SPEC, EvolutionSettings.standard());
+    return NetworkPlan.STANDARD.first(SPEC, EvolutionSettings.standard()).genome();
   }
 
   /** Many mutations of one side. */

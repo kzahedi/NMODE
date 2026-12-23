@@ -129,7 +129,7 @@ class RunFolderTest {
     assertEquals(
         NetworkJson.read(folder.path().resolve("best.json")).neurons().size(),
         folder.config().network().first(new Follow().create(config().taskSettings()).spec(), config().evolution())
-            .neurons().size() + bestHidden(folder));
+            .genome().neurons().size() + bestHidden(folder));
     assertThrows(IllegalArgumentException.class, () -> folder.genome(1_000_000));
   }
 

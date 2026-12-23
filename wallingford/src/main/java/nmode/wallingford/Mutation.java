@@ -12,6 +12,7 @@ import nmode.cholsey.SynapseType;
 import nmode.donnington.Values;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 import java.util.function.UnaryOperator;
 import java.util.random.RandomGenerator;
 
@@ -85,20 +86,62 @@ public final class Mutation {
   }
 
   public Genome mutate(Genome parent, RandomGenerator random) {
-    return new Draft(parent, random).mutate();
+    return mutate(parent, random, neuron -> true, neuron -> true);
+  }
+
+  /**
+   * For a part of a network, where some neurons are only for signals from or to other parts.
+   *
+   * @param sends whether a new synapse may come from the neuron with this index
+   * @param receives whether a new synapse may go to it
+   */
+  Genome mutate(Genome parent, RandomGenerator random, IntPredicate sends, IntPredicate receives) {
+    return new Draft(parent, random, sends, receives).mutate();
+  }
+
+  /** Changes a single weight, as those of all synapses. */
+  double changeWeight(double weight, RandomGenerator random) {
+    return happens(weightProbability, random) ? move(weight, weightStep, weightLimit, false, random) : weight;
+  }
+
+  private static boolean happens(double probability, RandomGenerator random) {
+    return probability > 0 && random.nextDouble() <= probability;
+  }
+
+  /**
+   * Moves a value by a random step. If that would pass the limit, it goes the same way towards 0.
+   *
+   * @param jump bug 14: near the negative limit, the original jumps to the positive one
+   */
+  private static double move(double value, double size, double limit, boolean jump, RandomGenerator random) {
+    double step = size * random.nextGaussian();
+    if (Math.abs(value + step) < limit) {
+      return value + step;
+    }
+    if (value < 0) {
+      return jump ? Math.max(value + Math.abs(step), limit) : Math.min(value + Math.abs(step), limit);
+    }
+    if (value > 0) {
+      return Math.max(value - Math.abs(step), -limit);
+    }
+    return value;
   }
 
   /** One genome in the making. */
   private final class Draft {
     private final Genome parent;
     private final RandomGenerator random;
+    private final IntPredicate sends;
+    private final IntPredicate receives;
     private final boolean dynamic;
     private final List<NeuronGene> neurons;
     private final List<SynapseGene> synapses;
 
-    Draft(Genome parent, RandomGenerator random) {
+    Draft(Genome parent, RandomGenerator random, IntPredicate sends, IntPredicate receives) {
       this.parent = parent;
       this.random = random;
+      this.sends = sends;
+      this.receives = receives;
       dynamic = parent.synapseMode() == SynapseMode.DYNAMIC;
       neurons = new ArrayList<>(parent.neurons());
       synapses = new ArrayList<>(parent.synapses());
@@ -127,26 +170,11 @@ public final class Mutation {
     }
 
     private boolean happens(double probability) {
-      return probability > 0 && random.nextDouble() <= probability;
+      return Mutation.happens(probability, random);
     }
 
-    /**
-     * Moves a value by a random step. If that would pass the limit, it goes the same way towards 0.
-     *
-     * @param jump bug 14: near the negative limit, the original jumps to the positive one
-     */
     private double move(double value, double size, double limit, boolean jump) {
-      double step = size * random.nextGaussian();
-      if (Math.abs(value + step) < limit) {
-        return value + step;
-      }
-      if (value < 0) {
-        return jump ? Math.max(value + Math.abs(step), limit) : Math.min(value + Math.abs(step), limit);
-      }
-      if (value > 0) {
-        return Math.max(value - Math.abs(step), -limit);
-      }
-      return value;
+      return Mutation.move(value, size, limit, jump, random);
     }
 
     private void changeSynapses() {
@@ -200,12 +228,14 @@ public final class Mutation {
       return false;
     }
 
-    private boolean canSend(NeuronGene n) {
-      return n.type() != NeuronType.READ_BUFFER && n.process() != ProcessMode.STATIC;
+    private boolean canSend(int neuron) {
+      NeuronGene n = neurons.get(neuron);
+      return sends.test(neuron) && n.type() != NeuronType.READ_BUFFER && n.process() != ProcessMode.STATIC;
     }
 
-    private boolean canReceive(NeuronGene n) {
-      return n.type() != NeuronType.INPUT && n.process() != ProcessMode.STATIC;
+    private boolean canReceive(int neuron) {
+      NeuronGene n = neurons.get(neuron);
+      return receives.test(neuron) && n.type() != NeuronType.INPUT && n.process() != ProcessMode.STATIC;
     }
 
     private void addSynapses() {
@@ -214,8 +244,8 @@ public final class Mutation {
       }
       for (int source = 0; source < neurons.size(); source++) {
         for (int target = 0; target < neurons.size(); target++) {
-          if (canSend(neurons.get(source))
-              && canReceive(neurons.get(target))
+          if (canSend(source)
+              && canReceive(target)
               && !connected(source, target)
               && happens(newSynapse)) {
             addSynapse(source, target);
@@ -257,12 +287,12 @@ public final class Mutation {
         neurons.add(NeuronGene.of(NeuronType.HIDDEN).withParameters(dynamic ? sharedParameters() : ruleStart));
         int synapsesBefore = synapses.size();
         for (int source = 0; source < before; source++) {
-          if (happens(connectivity) && canSend(neurons.get(source))) {
+          if (happens(connectivity) && canSend(source)) {
             addSynapse(source, added);
           }
         }
         for (int target = 0; target < before; target++) {
-          if (happens(connectivity) && canReceive(neurons.get(target))) {
+          if (happens(connectivity) && canReceive(target)) {
             addSynapse(added, target);
           }
         }

@@ -60,9 +60,8 @@ public final class Evolution implements AutoCloseable {
     Values settings = config.evolutionAt(1);
     Environment environment = config.task().create(config.taskSettings());
     idle.add(environment);
-    Genome first = config.network().first(environment.spec(), settings);
-    var individual =
-        new Individual(0, -1, 0, first, Double.NaN, Double.NaN, settings.whole("populationSize"));
+    Body first = config.network().first(environment.spec(), settings);
+    Individual individual = Individual.child(0, -1, 0, first).withOffspring(settings.whole("populationSize"));
     return new State(0, 1, List.of(individual));
   }
 
@@ -88,7 +87,7 @@ public final class Evolution implements AutoCloseable {
     for (Individual parent : state.survivors()) {
       for (int i = 0; i < parent.offspring(); i++) {
         // Still with the genome of the parent; the worker changes it.
-        everyone.add(new Individual(id++, parent.id(), number, parent.genome(), Double.NaN, Double.NaN, 0));
+        everyone.add(Individual.child(id++, parent.id(), number, parent.body()));
       }
     }
     evaluate(everyone, number, settings);
@@ -219,15 +218,22 @@ public final class Evolution implements AutoCloseable {
     if (individual.born() != number) {
       return individual;
     }
-    Genome genome = child(config, mutation, individual.genome(), individual.id());
-    return new Individual(individual.id(), individual.parent(), number, genome, Double.NaN, Double.NaN, 0);
+    Body body = child(config, mutation, individual.body(), individual.id());
+    return Individual.child(individual.id(), individual.parent(), number, body);
   }
 
   /** The offspring with this id. Always the same, so it can be made again if only the parent was saved. */
-  static Genome child(RunConfig config, Mutation mutation, Genome parent, long id) {
+  static Body child(RunConfig config, Mutation mutation, Body parent, long id) {
     var random = Seeds.random(config.seed(), Seeds.MUTATION, id);
     Mirror mirror = config.network().mirror();
-    return mirror == null ? mutation.mutate(parent, random) : mirror.full(mutation.mutate(mirror.half(parent), random));
+    ModulePlan plan = config.network().modules();
+    if (plan != null) {
+      return Body.of(plan, parent.modules().mutate(plan, mutation, random));
+    }
+    Genome genome = parent.genome();
+    return new Body(
+        mirror == null ? mutation.mutate(genome, random) : mirror.full(mutation.mutate(mirror.half(genome), random)),
+        null);
   }
 
   private double trial(Individual individual, int number, int trial, Values settings) {

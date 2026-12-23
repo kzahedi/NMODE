@@ -188,7 +188,7 @@ public final class RunFolder implements AutoCloseable {
     var networks = new ArrayList<String>();
     for (Individual i : evolution.state().survivors()) {
       if (i.born() == number) {
-        networks.add(network(i.id(), i.genome()));
+        networks.add(network(i.id(), i.body()));
       }
     }
     append("networks.jsonl", networks);
@@ -236,11 +236,24 @@ public final class RunFolder implements AutoCloseable {
     return line.toString();
   }
 
-  private static String network(long id, Genome genome) throws JsonProcessingException {
+  private static String network(long id, Body body) throws JsonProcessingException {
     ObjectNode node = JSON.createObjectNode();
     node.put("id", id);
-    node.set("network", NetworkJson.toNode(genome));
+    write(node, body);
     return JSON.writeValueAsString(node);
+  }
+
+  private static void write(ObjectNode node, Body body) {
+    node.set("network", NetworkJson.toNode(body.genome()));
+    if (body.modules() != null) {
+      node.set("modules", ModulesJson.toNode(body.modules()));
+    }
+  }
+
+  private static Body body(JsonNode node) {
+    return new Body(
+        NetworkJson.fromNode(node.path("network")),
+        node.hasNonNull("modules") ? ModulesJson.modules(node.get("modules")) : null);
   }
 
   /** Everyone in every finished generation. For long runs {@link #forEachIndividual} needs less memory. */
@@ -296,6 +309,15 @@ public final class RunFolder implements AutoCloseable {
    * parent, with the same random numbers as in the run.
    */
   public Genome genome(long id) throws IOException {
+    return body(id).genome();
+  }
+
+  /** What the network of anyone in the run was put together from, or null if the run has no modules. */
+  public Modules modules(long id) throws IOException {
+    return body(id).modules();
+  }
+
+  private Body body(long id) throws IOException {
     if (id == 0) {
       return first();
     }
@@ -305,11 +327,11 @@ public final class RunFolder implements AutoCloseable {
       throw new IllegalArgumentException("There is no individual " + id + " in " + folder);
     }
     long parent = found.getFirst().parent();
-    Map<Long, Genome> saved = networks(List.of(id, parent));
+    Map<Long, Body> saved = networks(List.of(id, parent));
     if (saved.containsKey(id)) {
       return saved.get(id);
     }
-    Genome from = parent == 0 ? first() : saved.get(parent);
+    Body from = parent == 0 ? first() : saved.get(parent);
     if (from == null) {
       throw new IOException("networks.jsonl in " + folder + " lacks individual " + parent);
     }
@@ -317,22 +339,22 @@ public final class RunFolder implements AutoCloseable {
     return Evolution.child(config, new Mutation(config.evolutionAt(found.getFirst().born())), from, id);
   }
 
-  private Genome first() throws IOException {
+  private Body first() throws IOException {
     RunConfig config = config();
     try (var environment = config.task().create(config.taskSettings())) {
       return config.network().first(environment.spec(), config.evolutionAt(1));
     }
   }
 
-  private Map<Long, Genome> networks(List<Long> ids) throws IOException {
-    var found = new HashMap<Long, Genome>();
+  private Map<Long, Body> networks(List<Long> ids) throws IOException {
+    var found = new HashMap<Long, Body>();
     try (var lines = Files.lines(folder.resolve("networks.jsonl"))) {
       for (var i = lines.iterator(); i.hasNext() && found.size() < ids.size(); ) {
         String line = i.next();
         // Reading only the wanted lines makes this fast enough for clicking through a large run.
         for (long id : ids) {
           if (line.startsWith("{\"id\":" + id + ",")) {
-            found.put(id, NetworkJson.fromNode(JSON.readTree(line).get("network")));
+            found.put(id, body(JSON.readTree(line)));
           }
         }
       }
@@ -370,6 +392,9 @@ public final class RunFolder implements AutoCloseable {
       ObjectNode mirror = network.putObject("mirror");
       write(mirror.putArray("inputs"), config.network().mirror().inputs());
       write(mirror.putArray("outputs"), config.network().mirror().outputs());
+    }
+    if (config.network().modules() != null) {
+      network.set("modules", ModulesJson.toNode(config.network().modules()));
     }
     root.set("evolution", settings(config.evolution()));
     ArrayNode changes = root.putArray("changes");
@@ -445,8 +470,11 @@ public final class RunFolder implements AutoCloseable {
   }
 
   private static NetworkPlan plan(JsonNode node) throws IOException {
-    onlyKnown(node, List.of("transfer", "synapseMode", "learningRule", "start", "mirror"));
+    onlyKnown(node, List.of("transfer", "synapseMode", "learningRule", "start", "mirror", "modules"));
     NetworkPlan plan = planWithoutMirror(node);
+    if (node.hasNonNull("modules")) {
+      plan = plan.withModules(ModulesJson.plan(node.get("modules")));
+    }
     if (!node.hasNonNull("mirror")) {
       return plan;
     }
@@ -513,7 +541,7 @@ public final class RunFolder implements AutoCloseable {
       node.put("fitness", Double.toString(i.fitness()));
       node.put("afterCosts", Double.toString(i.afterCosts()));
       node.put("offspring", i.offspring());
-      node.set("network", NetworkJson.toNode(i.genome()));
+      write(node, i.body());
     }
     replace("checkpoint.json", JSON.writeValueAsString(root) + "\n");
   }
@@ -540,12 +568,14 @@ public final class RunFolder implements AutoCloseable {
     JsonNode root = JSON.readTree(Files.readString(file));
     var survivors = new ArrayList<Individual>();
     for (JsonNode node : root.path("survivors")) {
+      Body body = body(node);
       survivors.add(
           new Individual(
               node.path("id").asLong(),
               node.path("parent").asLong(),
               node.path("born").asInt(),
-              NetworkJson.fromNode(node.path("network")),
+              body.genome(),
+              body.modules(),
               Double.parseDouble(node.path("fitness").asText()),
               Double.parseDouble(node.path("afterCosts").asText()),
               node.path("offspring").asInt()));

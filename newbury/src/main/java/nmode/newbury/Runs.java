@@ -11,7 +11,9 @@ import nmode.wallingford.EvolutionSettings;
 import nmode.wallingford.Generation;
 import nmode.wallingford.Individual;
 import nmode.wallingford.Mirror;
+import nmode.wallingford.ModuleFiles;
 import nmode.wallingford.NetworkPlan;
+import nmode.wallingford.NmodeImport;
 import nmode.wallingford.RunConfig;
 import nmode.wallingford.RunFolder;
 import java.io.IOException;
@@ -40,7 +42,7 @@ final class Runs {
             List.of(
                 "task", "config", "generations", "target", "set", "seed", "threads", "start", "transfer", "synapses",
                 "rule",
-                "mirror"));
+                "mirror", "modules"));
     Path folder = Path.of(arguments.next("the folder for the run"));
     arguments.end();
     RunConfig config = config(arguments);
@@ -109,7 +111,7 @@ final class Runs {
         arguments.whole("seed", seed),
         task,
         values,
-        mirrored(arguments, network(arguments, network).withMirror(network.mirror()), task, values),
+        inParts(arguments, network, task, values),
         EvolutionSettings.of(evolution),
         changes);
   }
@@ -132,6 +134,25 @@ final class Runs {
             : SynapseMode.valueOf(oneOf("synapses", synapses, "conventional", "dynamic")),
         rule == null ? given.learningRule() : rule,
         null);
+  }
+
+  private static NetworkPlan inParts(Arguments arguments, NetworkPlan given, Task task, Values values)
+      throws IOException {
+    NetworkPlan plan = network(arguments, given);
+    String file = arguments.text("modules", null);
+    if (file == null) {
+      return mirrored(arguments, plan.withMirror(given.mirror()).withModules(given.modules()), task, values);
+    }
+    if (arguments.text("mirror", null) != null || arguments.text("start", null) != null) {
+      throw new UsageException("--modules cannot be used together with --mirror or --start");
+    }
+    // Only the simulator knows the sensors and motors.
+    try (Environment environment = task.create(values)) {
+      NmodeImport.Result found = ModuleFiles.read(Path.of(file), environment.spec());
+      found.notes().forEach(System.err::println);
+      return new NetworkPlan(plan.transfer(), plan.synapseMode(), plan.learningRule(), null)
+          .withModules(found.plan());
+    }
   }
 
   private static NetworkPlan mirrored(Arguments arguments, NetworkPlan plan, Task task, Values values) {

@@ -18,9 +18,11 @@ import java.util.Objects;
  * @param learningRule its name, or null
  * @param start the first network, or null for one with inputs and outputs only; its kind replaces the other values
  * @param mirror the two sides that share one controller, or null
+ * @param modules the parts of the networks, or null for networks in one piece. Has its own first networks and mirrored
+ *     places, so the first network and the mirror must be null
  */
 public record NetworkPlan(
-    Transfer transfer, SynapseMode synapseMode, String learningRule, Genome start, Mirror mirror) {
+    Transfer transfer, SynapseMode synapseMode, String learningRule, Genome start, Mirror mirror, ModulePlan modules) {
   public static final NetworkPlan STANDARD = new NetworkPlan(Transfer.TANH, SynapseMode.CONVENTIONAL, null, null);
 
   public NetworkPlan {
@@ -31,24 +33,47 @@ public record NetworkPlan(
       synapseMode = start.synapseMode();
       learningRule = start.learningRule();
     }
+    if (modules != null) {
+      if (start != null || mirror != null) {
+        throw new IllegalArgumentException("modules: cannot be used together with a start network or a mirror");
+      }
+      if (synapseMode != SynapseMode.CONVENTIONAL || learningRule != null) {
+        throw new IllegalArgumentException("modules: work only with conventional synapses and no learning rule");
+      }
+    }
     if (learningRule != null) {
       LearningRules.named(learningRule); // Better now than after the first generation.
     }
   }
 
   public NetworkPlan(Transfer transfer, SynapseMode synapseMode, String learningRule, Genome start) {
-    this(transfer, synapseMode, learningRule, start, null);
+    this(transfer, synapseMode, learningRule, start, null, null);
   }
 
   public NetworkPlan withMirror(Mirror value) {
-    return new NetworkPlan(transfer, synapseMode, learningRule, start, value);
+    return new NetworkPlan(transfer, synapseMode, learningRule, start, value, modules);
+  }
+
+  public NetworkPlan withModules(ModulePlan value) {
+    return new NetworkPlan(transfer, synapseMode, learningRule, start, mirror, value);
   }
 
   public static NetworkPlan from(Genome start) {
     return new NetworkPlan(start.transfer(), start.synapseMode(), start.learningRule(), start);
   }
 
-  Genome first(Spec spec, Values settings) {
+  Body first(Spec spec, Values settings) {
+    if (modules == null) {
+      return new Body(firstNetwork(spec, settings), null);
+    }
+    modules.check(spec);
+    return Body.of(
+        modules,
+        Modules.first(
+            modules, transfer, NeuronGene.of(NeuronType.OUTPUT).withParameters(Mutation.ruleStart(settings))));
+  }
+
+  private Genome firstNetwork(Spec spec, Values settings) {
     int inputs = spec.sensors().size();
     int outputs = spec.motors().size();
     if (start != null) {

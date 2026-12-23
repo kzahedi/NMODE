@@ -173,7 +173,8 @@ class MutationTest {
     Genome parent =
         new NetworkPlan(Transfer.TANH, SynapseMode.DYNAMIC, null, null)
             .first(new nmode.donnington.Spec(List.of(), List.of(new nmode.donnington.Channel("m", -1, 1))),
-                EvolutionSettings.of(Map.of("alphaStart", "0.5", "betaStart", "3")));
+                EvolutionSettings.of(Map.of("alphaStart", "0.5", "betaStart", "3")))
+            .genome();
     Genome child = mutation.mutate(parent, new SplittableRandom(1));
     for (NeuronGene n : child.neurons()) {
       assertEquals(0.5, n.parameters().alpha(), 0.01);

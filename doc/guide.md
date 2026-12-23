@@ -110,6 +110,15 @@ Trials differ a lot by luck. `trials` with `worstWeight` lets the worst start co
 
 `--mirror left/right` gives both sides of a robot the same controller. The names of sensors and motors must differ only in these words.
 
+
+### Modules
+
+A controller can be divided into modules. A **design** is a small network that evolves once and is built in at one or more **places**, for example one leg on both sides. Modules exchange signals only over **connections**: directly, where each signal has a weight, or through a **coupling**, a design without motors that connects the modules around it.
+
+`nmode run <folder> --task yars ... --modules plan.json` starts with a plan. An `.xml` file of the first NMODE works as well; the best individual in it is taken, with its networks. The plan becomes a part of `config.json`, under `network.modules`. Every motor must be in exactly one module. A sensor in no module is not used.
+
+Modules need conventional synapses without a learning rule, and cannot be combined with `--mirror` or `--start`.
+
 ## The run folder
 
 | File | Contents |

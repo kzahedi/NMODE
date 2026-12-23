@@ -1,0 +1,413 @@
+package nmode.wallingford;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.SplittableRandom;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import nmode.cholsey.Genome;
+import nmode.cholsey.Network;
+import nmode.cholsey.NeuronType;
+import nmode.cholsey.SynapseGene;
+import nmode.cholsey.Transfer;
+import nmode.donnington.Channel;
+import nmode.donnington.Spec;
+import nmode.reading.NmodeXml;
+import nmode.wallingford.ModulePlan.Connection;
+import nmode.wallingford.ModulePlan.Design;
+import nmode.wallingford.ModulePlan.Freedom;
+import nmode.wallingford.ModulePlan.Place;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ModulesTest {
+  private static final Spec ROBOT =
+      new Spec(
+          channels("left angle", "left foot", "right angle", "right foot", "tail angle", "light", "spare"),
+          channels("left hip", "left knee", "right hip", "right knee", "tail"));
+
+  private static List<Channel> channels(String... names) {
+    return Stream.of(names).map(n -> new Channel(n, -1, 1)).toList();
+  }
+
+  /** Two equal legs and a tail. A coupling connects the legs, and the left leg is also connected to the tail. */
+  private static ModulePlan plan(Freedom freedom, boolean evolveLegs) {
+    return new ModulePlan(
+        ModulePlan.names(ROBOT.sensors()), ModulePlan.names(ROBOT.motors()),
+        List.of(
+            new Design("leg", false, evolveLegs, true, null), new Design("tail", false, true, true, null),
+            new Design("rhythm", true, true, true, null)),
+        List.of(
+            new Place("left", 0, List.of(0, 1), List.of(0, 1), false, 0, 0),
+            new Place("right", 0, List.of(2, 3), List.of(2, 3), true, 1, 0),
+            new Place("tail", 1, List.of(4), List.of(4), false, 0, 1),
+            new Place("middle", 2, List.of(5), List.of(), false, 0, 0)),
+        List.of(new Connection(3, 0, 1, 1), new Connection(1, 3, 1, 1), new Connection(0, 2, 2, 1)),
+        freedom);
+  }
+
+  private static final ModulePlan PLAN = plan(Freedom.STANDARD, true);
+
+  private static final Mutation LIVELY =
+      new Mutation(EvolutionSettings.of(Map.of("connectivity", "0.5", "newSynapse", "0.3", "newNeuron", "0.2")));
+
+  private static Modules grown(ModulePlan plan, long seed) {
+    var random = new SplittableRandom(seed);
+    Modules modules = NetworkPlan.STANDARD.withModules(plan).first(ROBOT, EvolutionSettings.standard()).modules();
+    for (int i = 0; i < 25; i++) {
+      modules = modules.mutate(plan, LIVELY, random);
+    }
+    return modules;
+  }
+
+  @Test
+  void putsTheModulesTogether() {
+    Genome empty = NetworkPlan.STANDARD.withModules(PLAN).first(ROBOT, EvolutionSettings.standard()).genome();
+    assertEquals(7, empty.count(NeuronType.INPUT));
+    assertEquals(5, empty.count(NeuronType.OUTPUT));
+    // The legs have 2 signals in and 3 out, because the left one needs so many. The tail has 2 and 1.
+    assertEquals(5 + 5 + 3, empty.count(NeuronType.HIDDEN));
+    assertEquals(0, empty.synapses().size());
+  }
+
+  @Test
+  void bothPlacesOfADesignWorkInTheSameWay() {
+    for (int seed = 0; seed < 20; seed++) {
+      Modules modules = grown(PLAN, seed);
+      // Without signals from outside, the same sensor values must give the same movements.
+      Genome genome =
+          new Modules(
+                  modules.parts().stream()
+                      .map(p -> p.design() == 0 ? p : new Modules.Part(p.id(), p.design(),
+                          p.network().with(p.network().neurons(), List.of())))
+                      .toList(),
+                  modules.uses(), List.of(0.0, 0.0, 0.0))
+              .whole(PLAN);
+      var network = new Network(genome);
+      var random = new SplittableRandom(seed);
+      double[] out = new double[5];
+      for (int step = 0; step < 30; step++) {
+        double angle = random.nextDouble(-1, 1);
+        double foot = random.nextDouble(-1, 1);
+        network.step(new double[] {angle, foot, angle, foot, 0, 0, 0}, out);
+        assertEquals(out[0], out[2]);
+        assertEquals(out[1], out[3]);
+      }
+      assertNotEquals(0, out[0]);
+    }
+  }
+
+  @Test
+  void signalsGoOnlyOverTheConnections() {
+    for (int seed = 0; seed < 20; seed++) {
+      Modules modules = grown(PLAN, seed);
+      Genome genome = modules.whole(PLAN);
+      // For every neuron the place that it belongs to; the coupling only has its light and its hidden neurons.
+      var place = new HashMap<Integer, Integer>();
+      int next = 12;
+      for (int p = 0; p < 4; p++) {
+        for (int s : PLAN.places().get(p).sensors()) {
+          place.put(s, p);
+        }
+        for (int m : PLAN.places().get(p).motors()) {
+          place.put(7 + m, p);
+        }
+        ModulePlan.Shape shape = PLAN.shape(modules.uses().get(p));
+        int own =
+            modules.parts().get(modules.uses().get(p)).network().neurons().size()
+                - (shape.coupling() ? shape.fixed() : shape.firstIn());
+        for (int i = 0; i < own; i++) {
+          place.put(next++, p);
+        }
+      }
+      assertEquals(genome.neurons().size(), next);
+      int between = 0;
+      for (SynapseGene s : genome.synapses()) {
+        assertNotEquals(6, s.source(), "the spare sensor is in no module");
+        int from = place.get(s.source());
+        int to = place.get(s.target());
+        if (from != to && from != 3 && to != 3) {
+          boolean direct = Math.min(from, to) == 0 && Math.max(from, to) == 2;
+          boolean overTheRhythm = from < 2 && to < 2;
+          assertTrue(direct || overTheRhythm, s + " from place " + from + " to " + to);
+          assertEquals(NeuronType.HIDDEN, genome.neurons().get(s.source()).type());
+          assertEquals(NeuronType.HIDDEN, genome.neurons().get(s.target()).type());
+          between++;
+        }
+      }
+      assertTrue(between >= 3, "each direct signal has a synapse");
+    }
+  }
+
+  @Test
+  void aFinishedDesignStaysAsItIs() {
+    ModulePlan plan = plan(Freedom.STANDARD, false);
+    Modules modules = grown(plan, 1);
+    assertEquals(0, modules.parts().get(0).network().synapses().size());
+    assertTrue(modules.parts().get(1).network().synapses().size() > 0);
+  }
+
+  @Test
+  void countsTheValues() {
+    // Leg: (2 sensors, 2 motors, 2 in) to (2 motors, 3 out), and 7 biases. Tail: (1, 1, 2) to (1, 1) and 4 biases.
+    // Rhythm: 5 neurons of the neighbours and the light to the 2 it writes to. And 3 direct weights.
+    assertEquals(6 * 5 + 7 + 4 * 2 + 4 + 5 * 2 + 3, PLAN.values());
+  }
+
+  @Test
+  void saysWhatIsWrongWithAPlan() {
+    assertEquals(List.of(), PLAN.problems());
+    problem("in no module, so it would never move", List.of(PLAN.places().get(0), PLAN.places().get(1)), List.of());
+    var twice = new ArrayList<>(PLAN.places());
+    twice.set(2, new Place("tail", 1, List.of(4), List.of(3), false, 0, 0));
+    problem("\"right knee\" is in two places", twice, List.of());
+    var fewer = new ArrayList<>(PLAN.places());
+    fewer.set(1, new Place("right", 0, List.of(2), List.of(2, 3), false, 0, 0));
+    problem("share the design \"leg\"", fewer, List.of());
+    problem("are connected twice", PLAN.places(), List.of(new Connection(0, 1, 1, 1), new Connection(1, 0, 1, 1)));
+    problem("two different places", PLAN.places(), List.of(new Connection(1, 1, 1, 1)));
+    assertEquals(List.of("There is no module yet"), with(List.of(), List.of()).problems());
+    var other = new Spec(ROBOT.sensors(), channels("a", "b", "c", "d", "e"));
+    var plan = NetworkPlan.STANDARD.withModules(PLAN);
+    assertTrue(
+        assertThrows(IllegalArgumentException.class, () -> plan.first(other, EvolutionSettings.standard()))
+            .getMessage()
+            .contains("another robot"));
+  }
+
+  private static ModulePlan with(List<Place> places, List<Connection> connections) {
+    return new ModulePlan(PLAN.sensors(), PLAN.motors(), PLAN.designs(), places, connections, PLAN.freedom());
+  }
+
+  private static void problem(String expected, List<Place> places, List<Connection> connections) {
+    List<String> found = with(places, connections).problems();
+    assertTrue(found.stream().anyMatch(p -> p.contains(expected)), found.toString());
+  }
+
+  @Test
+  void filesKeepEverything() throws IOException {
+    Modules modules = grown(PLAN, 5);
+    assertEquals(modules, ModulesJson.modules(ModulesJson.toNode(modules)));
+    ModulePlan plan =
+        PLAN.withStarts(modules.parts().stream().map(Modules.Part::network).toList());
+    assertEquals(List.of(), plan.problems());
+    assertEquals(plan, ModuleFiles.plan(ModuleFiles.text(plan)));
+    assertEquals(
+        "modules: there is no motor \"tial\". There are " + plan.motors(),
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ModuleFiles.plan(ModuleFiles.text(plan).replaceFirst("\"motors\" : \\[ \"tail\" ]", "\"motors\" : [ \"tial\" ]")))
+            .getMessage());
+  }
+
+  private static Spec spec() {
+    var task = new Follow();
+    return task.create(new nmode.donnington.Values(task.parameters(), Map.of())).spec();
+  }
+
+  /** The follow task has one sensor and one motor. */
+  private static RunConfig run() {
+    var plan =
+        new ModulePlan(
+            ModulePlan.names(spec().sensors()),
+            ModulePlan.names(spec().motors()),
+            List.of(new Design("all", false, true, true, null)),
+            List.of(new Place("all", 0, List.of(0), List.of(0), false, 0, 0)), List.of(), Freedom.STANDARD);
+    var task = new Follow();
+    return new RunConfig(
+        3, task, new nmode.donnington.Values(task.parameters(), Map.of()),
+        NetworkPlan.STANDARD.withModules(plan),
+        EvolutionSettings.of(Map.of("populationSize", "12", "newNeuron", "0.2", "connectivity", "0.5")));
+  }
+
+  @Test
+  void aStoppedRunGoesOnAsIfNothingHadHappened(@TempDir Path folder) throws Exception {
+    try (var evolution = new Evolution(run(), 2);
+        var whole = RunFolder.create(folder.resolve("whole"), run(), n -> new Follow())) {
+      for (int i = 0; i < 6; i++) {
+        whole.append(evolution.next(), evolution);
+      }
+    }
+    try (var evolution = new Evolution(run(), 3);
+        var parts = RunFolder.create(folder.resolve("parts"), run(), n -> new Follow())) {
+      for (int i = 0; i < 3; i++) {
+        parts.append(evolution.next(), evolution);
+      }
+    }
+    try (var parts = RunFolder.open(folder.resolve("parts"), n -> new Follow());
+        var evolution = parts.resume(1)) {
+      for (int i = 0; i < 3; i++) {
+        parts.append(evolution.next(), evolution);
+      }
+    }
+    for (String file : List.of("config.json", "networks.jsonl", "individuals.csv", "checkpoint.json", "best.json")) {
+      assertEquals(
+          Files.readString(folder.resolve("whole").resolve(file)), Files.readString(folder.resolve("parts").resolve(file)),
+          file);
+    }
+    try (var saved = RunFolder.open(folder.resolve("whole"), n -> new Follow())) {
+      ModulePlan plan = saved.config().network().modules();
+      for (RunFolder.Entry e : saved.individuals()) {
+        Genome genome = saved.genome(e.id());
+        assertEquals(genome, saved.modules(e.id()).whole(plan));
+        assertEquals(e.synapses(), genome.synapses().size());
+      }
+    }
+  }
+
+  // ---- The first NMODE
+
+  private static String node(String type, String label, double bias) {
+    String transfer = type.equals("sensor") ? "id" : "tanh";
+    return "<node type=\"%s\" label=\"%s\"><position x=\"1\" y=\"2\" z=\"0\"/><transferfunction name=\"%s\"/><bias value=\"%s\"/></node>"
+        .formatted(type, label, transfer, bias);
+  }
+
+  private static String edge(String from, String to, double weight) {
+    return "<edge source=\"%s\" destination=\"%s\" weight=\"%s\"/>".formatted(from, to, weight);
+  }
+
+  private static final String LEG =
+      node("sensor", "angle", 0) + node("sensor", "foot", 0) + node("actuator", "hip", 0.3)
+          + node("actuator", "knee", -0.2) + node("input", "input 1", 0.1) + node("output", "output 1", -0.4)
+          + node("hidden", "hidden 0", 0.7) + edge("angle", "hip", 1.5) + edge("foot", "hidden 0", -0.8)
+          + edge("hidden 0", "knee", 2.1) + edge("input 1", "hip", -1.1) + edge("knee", "knee", 0.6)
+          + edge("hip", "output 1", 1.7);
+
+  private static final String CPG =
+      node("sensor", "light", 0) + node("connector", "left/input 1", 0) + node("connector", "left/output 1", 0)
+          + node("connector", "right/input 1", 0) + node("connector", "right/output 1", 0)
+          + edge("left/output 1", "right/input 1", -2.5) + edge("right/output 1", "left/input 1", 1.9)
+          + edge("light", "left/input 1", 0.9) + edge("left/input 1", "left/output 1", 0.4);
+
+  private static final String FILE =
+      "<?xml version=\"1.0\"?><nmode version=\"0.1.5\"><configuration/><population generation=\"3\">"
+          + "<individual id=\"1\" fitness=\"0.5\"><module name=\"left\">" + LEG.replace("1.5", "9") + "</module></individual>"
+          + "<individual id=\"2\" fitness=\"7\"><module name=\"left\">" + LEG + "</module><module name=\"right\">"
+          + "<copy name=\"left\"/><mirror x=\"true\" y=\"false\" z=\"false\"/></module><module name=\"cpg\">" + CPG
+          + "</module></individual></population></nmode>";
+
+  /** The formulas of the old program: all neurons at the same time, also the sensors, so they are one step late. */
+  private static double[] old(double[][] sensors) {
+    List<NmodeXml.Module> modules;
+    try {
+      Path file = Files.createTempFile("old", ".xml");
+      Files.writeString(file, FILE);
+      modules = NmodeImport.best(NmodeXml.read(file));
+      Files.delete(file);
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
+    var values = new HashMap<String, Double>();
+    var all = new ArrayList<Double>();
+    for (double[] now : sensors) {
+      var next = new HashMap<String, Double>();
+      int sensor = 0;
+      var motors = new ArrayList<String>();
+      for (NmodeXml.Module m : modules) {
+        NmodeXml.Module real = m.copyOf() == null ? m : modules.getFirst();
+        for (NmodeXml.Node n : real.nodes()) {
+          String name = m.name() + "/" + n.label();
+          if (n.type().equals("sensor")) {
+            next.put(name, now[sensor++]);
+          } else if (!n.type().equals("connector")) {
+            double sum = n.bias();
+            for (NmodeXml.Module place : modules) {
+              NmodeXml.Module inside = place.copyOf() == null ? place : modules.getFirst();
+              for (NmodeXml.Edge e : inside.edges()) {
+                String target = e.destination().contains("/") ? e.destination() : place.name() + "/" + e.destination();
+                String source = e.source().contains("/") ? e.source() : place.name() + "/" + e.source();
+                if (target.equals(name)) {
+                  sum += e.weight() * values.getOrDefault(source, 0.0);
+                }
+              }
+            }
+            next.put(name, Math.tanh(sum));
+            if (n.type().equals("actuator")) {
+              motors.add(name);
+            }
+          }
+        }
+      }
+      values.clear();
+      values.putAll(next);
+      motors.forEach(m -> all.add(next.get(m)));
+    }
+    return all.stream().mapToDouble(d -> d).toArray();
+  }
+
+  private static final Spec TWO_LEGS =
+      new Spec(
+          List.of(
+              new Channel("left angle", -1, 1), new Channel("left foot", 0, 1), new Channel("right angle", -1, 1),
+              new Channel("right foot", 0, 1), new Channel("light", -1, 1)),
+          channels("left hip", "left knee", "right hip", "right knee"));
+
+  private static NmodeImport.Result imported(Spec robot, Path folder) throws IOException {
+    Path file = Files.writeString(folder.resolve("generation-3.xml"), FILE);
+    return ModuleFiles.read(file, robot);
+  }
+
+  @Test
+  void anOldFileGivesTheSameMovements(@TempDir Path folder) throws IOException {
+    NmodeImport.Result result = imported(TWO_LEGS, folder);
+    assertEquals(List.of(), result.notes());
+    assertEquals(List.of(), result.plan().problems());
+    assertEquals(List.of("left", "cpg"), result.plan().designs().stream().map(Design::name).toList());
+    assertTrue(result.plan().places().get(1).mirrored());
+
+    var random = new SplittableRandom(4);
+    double[][] sensors = new double[40][];
+    Arrays.setAll(sensors, i -> random.doubles(5, -1, 1).toArray());
+    double[] old = old(sensors);
+    var network =
+        new Network(
+            NetworkPlan.STANDARD.withModules(result.plan()).first(TWO_LEGS, EvolutionSettings.standard()).genome());
+    double[] out = new double[4];
+    for (int step = 0; step < sensors.length; step++) {
+      // The old program used the values of the step before.
+      double[] in = step == 0 ? new double[5] : sensors[step - 1].clone();
+      for (int i = 0; i < in.length; i++) {
+        in[i] = TWO_LEGS.sensors().get(i).toUnit(in[i]);
+      }
+      network.step(in, out);
+      for (int m = 0; m < 4; m++) {
+        assertEquals(old[4 * step + m], out[m], 1e-12, "motor " + m + " in step " + step);
+      }
+    }
+  }
+
+  @Test
+  void leavesOutSensorsThatTheRobotDoesNotHave(@TempDir Path folder) throws IOException {
+    var blind = new Spec(TWO_LEGS.sensors().subList(0, 4), TWO_LEGS.motors());
+    NmodeImport.Result result = imported(blind, folder);
+    assertEquals(List.of("The robot has no sensor for \"cpg/light\". It is left out"), result.notes());
+    assertEquals(List.of(), result.plan().problems());
+    assertEquals(3, result.plan().designs().get(1).start().synapses().size());
+    var bare = new Spec(TWO_LEGS.sensors(), TWO_LEGS.motors().subList(0, 3));
+    assertTrue(assertThrows(IOException.class, () -> imported(bare, folder)).getMessage().contains("have 4 motors"));
+  }
+
+  @Test
+  void goesOnFromAnOldFile(@TempDir Path folder) throws IOException {
+    ModulePlan plan = imported(TWO_LEGS, folder).plan();
+    Modules modules =
+        new NetworkPlan(Transfer.TANH, nmode.cholsey.SynapseMode.CONVENTIONAL, null, null)
+            .withModules(plan).first(TWO_LEGS, EvolutionSettings.standard()).modules();
+    Modules child = modules.mutate(plan, LIVELY, new SplittableRandom(1));
+    assertNotEquals(modules, child);
+    assertEquals(
+        IntStream.range(0, 2).boxed().toList(), child.parts().stream().map(p -> (int) p.id()).toList());
+  }
+}
