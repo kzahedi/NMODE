@@ -41,13 +41,15 @@ final class Walking {
    *     back
    * @param height position of the body above the ground in m, which should be steady, or -1
    * @param cruise speed in m/s from which on more does not count; 0 for no limit
+   * @param bounce a foot counts as on the ground for this many more steps after it has left it, so a foot that bounces does
+   *     not make many small steps. The more it bounces, the less the way counts
    * @param stride length of a step in m from which on the full way counts; 0 for any
    * @param naturalness how much of the way depends on the natural walk, from 0 to 1
    * @param patience the trial ends after this many steps without progress; 0 for never
    */
   record Settings(
       int forward, int sideways, double drift, int[] feet, int[] joints, boolean alternate, int height,
-      double cruise, double stride, double naturalness, int patience) {
+      double cruise, int bounce, double stride, double naturalness, int patience) {
 
     Settings {
       if (alternate && (feet.length < 2 || feet.length % 2 != 0)) {
@@ -62,7 +64,11 @@ final class Walking {
   private final int[] grounded;
   private double[] last;
   private double[] before;
+  /** Of each foot, steps since it was on the ground. */
+  private final int[] sinceContact;
+  private final boolean[] down;
   private int samples;
+  private int contacts;
   private int touchdowns;
   private int carried;
   private double roughness;
@@ -79,27 +85,40 @@ final class Walking {
     startSideways = settings.sideways() < 0 ? 0 : sensors[settings.sideways()];
     grounded = new int[settings.feet().length];
     last = sensors;
+    sinceContact = new int[grounded.length];
+    down = new boolean[grounded.length];
+    for (int i = 0; i < down.length; i++) {
+      down[i] = sensors[settings.feet()[i]] > 0.5;
+      sinceContact[i] = down[i] ? 0 : settings.bounce() + 1;
+    }
   }
 
   /** The points for this step, so that all together are the score of the trial. */
   double step(double[] sensors) {
     samples++;
-    int down = 0;
+    int carrying = 0;
     for (int i = 0; i < grounded.length; i++) {
-      int foot = settings.feet()[i];
-      if (sensors[foot] > 0.5) {
-        down++;
+      if (sensors[settings.feet()[i]] > 0.5) {
+        sinceContact[i] = 0;
+        contacts++;
+      } else {
+        sinceContact[i]++;
+      }
+      boolean now = sinceContact[i] <= settings.bounce();
+      if (now) {
+        carrying++;
         grounded[i]++;
-        if (last[foot] <= 0.5) {
+        if (!down[i]) {
           touchdowns++;
         }
       }
+      down[i] = now;
     }
-    if (2 * down >= grounded.length) {
+    if (2 * carrying >= grounded.length) {
       carried++;
     }
     if (settings.alternate()) {
-      alternating += alternation(sensors);
+      alternating += alternation();
     }
     if (settings.height() >= 0) {
       bobbing += Math.abs(sensors[settings.height()] - last[settings.height()]);
@@ -130,9 +149,7 @@ final class Walking {
     if (progress <= 0) {
       return progress;
     }
-    double natural = natural();
-    // Squared, so that the last bit of a natural walk is worth more than the same bit of speed.
-    double share = 1 - settings.naturalness() + settings.naturalness() * natural * natural;
+    double share = 1 - settings.naturalness() + settings.naturalness() * natural();
     return progress * stride(way) * share;
   }
 
@@ -144,62 +161,66 @@ final class Walking {
     return Math.min(1, way / steps / settings.stride());
   }
 
+  /**
+   * From 0 to 1. The parts that make a gait are multiplied, because none of them can replace another one: all feet are
+   * used, enough of them carry the robot, neighbours alternate, and they do not bounce.
+   */
   private double natural() {
-    double sum = 0;
-    int parts = 0;
+    double natural = 1;
     if (grounded.length > 0) {
       double all = 0;
       double least = 1;
+      int held = 0;
       for (int steps : grounded) {
         double ground = steps / (double) samples;
         double use = Math.min(1, ground / GROUND) * Math.min(1, (1 - ground) / AIR);
         all += use;
         least = Math.min(least, use);
+        held += steps;
       }
-      sum += (all / grounded.length + least) / 2 + Math.min(1, carried / (double) samples / SUPPORT);
-      parts += 2;
+      natural *= (all / grounded.length + least) / 2;
+      natural *= Math.min(1, carried / (double) samples / SUPPORT);
+      natural *= contacts / (double) Math.max(1, held);
     }
     if (settings.alternate()) {
-      sum += Math.clamp((alternating / samples - UNRELATED) / (ALTERNATING - UNRELATED), 0, 1);
+      natural *= Math.clamp((alternating / samples - UNRELATED) / (ALTERNATING - UNRELATED), 0, 1);
+    }
+    double calm = 0;
+    int parts = 0;
+    if (settings.joints().length > 0) {
+      double mean = roughness / settings.joints().length / Math.max(1, samples - 1) * STEPS_PER_SECOND;
+      calm += 1 / (1 + mean / ROUGH);
       parts++;
     }
     if (settings.height() >= 0) {
-      sum += 1 / (1 + bobbing / samples * STEPS_PER_SECOND / BOBBING);
+      calm += 1 / (1 + bobbing / samples * STEPS_PER_SECOND / BOBBING);
       parts++;
     }
-    if (settings.joints().length > 0) {
-      double mean = roughness / settings.joints().length / Math.max(1, samples - 1) * STEPS_PER_SECOND;
-      sum += 1 / (1 + mean / ROUGH);
-      parts++;
-    }
-    return parts == 0 ? 1 : sum / parts;
+    return parts == 0 ? natural : natural * calm / parts;
   }
 
   /**
    * Of legs next to each other and opposite each other: 1 if one is on the ground and the other in the air, one half if
    * both are on the ground, 0 if both are in the air.
    */
-  private double alternation(double[] sensors) {
-    int[] feet = settings.feet();
+  private double alternation() {
     double sum = 0;
     int pairs = 0;
-    for (int i = 0; i < feet.length; i++) {
+    for (int i = 0; i < down.length; i++) {
       if (i % 2 == 0) {
-        sum += alternation(sensors, feet[i], feet[i + 1]);
+        sum += alternation(down[i], down[i + 1]);
         pairs++;
       }
-      if (i + 2 < feet.length) {
-        sum += alternation(sensors, feet[i], feet[i + 2]);
+      if (i + 2 < down.length) {
+        sum += alternation(down[i], down[i + 2]);
         pairs++;
       }
     }
     return sum / pairs;
   }
 
-  private static double alternation(double[] sensors, int one, int other) {
-    boolean first = sensors[one] > 0.5;
-    boolean second = sensors[other] > 0.5;
-    return first != second ? 1 : first ? 0.5 : 0;
+  private static double alternation(boolean one, boolean other) {
+    return one != other ? 1 : one ? 0.5 : 0;
   }
 
   /** Whether the robot has not got on for too long. */
