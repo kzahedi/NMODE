@@ -32,6 +32,17 @@ public final class Main {
              --trials <n>  --seed <n>  --set <name>=<value>
              --trace <file>                 writes sensors, motors and all outputs of the first trial as CSV
 
+        isee show <network>                 lists the neurons and synapses with their numbers
+        isee analyse <what> <network>       calculates a table, as CSV
+             transient                      outputs over time
+             bifurcation, liapunov          for changing values of --vary
+             basins, periods                for --vary, or for --vary and --and together
+             returnmap, centrality
+             --vary <what>=<from>:<to>      what is bias<n>, weight<n>, input<n> or start<n>
+             --points <n>  --warmup <n>  --steps <n>  --inputs <x>,<y>,...  --neuron <n>
+             --sweep restart|random|up|down  --other <n>  --delay <n>  --maxperiod <n>  --seed <n>
+             --to <file>
+
         isee convert <from> <to>            network files: .xml (old) or .json to .json, .gml or .c
         isee extract <evolution.xml>        lists what is in an old evolution file
              --generation <n> --population <n> --index <n> --to <file>
@@ -60,6 +71,8 @@ public final class Main {
         case "run" -> new Runs(out).run(rest);
         case "resume" -> new Runs(out).resume(rest);
         case "replay" -> Replay.replay(out, rest);
+        case "show" -> Analyse.show(out, rest);
+        case "analyse" -> Analyse.analyse(out, rest);
         case "convert" -> Convert.convert(out, rest);
         case "extract" -> Convert.extract(out, rest);
         default -> throw new UsageException("Unknown command " + args[0] + ". Try: isee help");

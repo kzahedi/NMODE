@@ -41,9 +41,12 @@ final class Runs {
     Path folder = Path.of(arguments.next("the folder for the run"));
     arguments.end();
     RunConfig config = config(arguments);
+    // Everything is checked before the folder is made.
+    long generations = arguments.whole("generations", GENERATIONS);
+    double target = target(arguments);
     try (var evolution = new Evolution(config, threads(arguments))) {
       RunFolder run = RunFolder.create(folder, config, Tasks::named);
-      go(run, evolution, arguments.whole("generations", GENERATIONS), arguments);
+      go(run, evolution, generations, target);
     }
   }
 
@@ -54,8 +57,12 @@ final class Runs {
     try (Evolution evolution = run.resume(threads(arguments))) {
       int now = evolution.state().generation();
       out.println("Goes on after generation " + now);
-      go(run, evolution, arguments.whole("generations", now + GENERATIONS), arguments);
+      go(run, evolution, arguments.whole("generations", now + GENERATIONS), target(arguments));
     }
+  }
+
+  private static double target(Arguments arguments) {
+    return arguments.number("target", Double.POSITIVE_INFINITY);
   }
 
   private static int threads(Arguments arguments) {
@@ -125,9 +132,8 @@ final class Runs {
     return value.toUpperCase(Locale.ROOT);
   }
 
-  private void go(RunFolder run, Evolution evolution, long last, Arguments arguments)
+  private void go(RunFolder run, Evolution evolution, long last, double target)
       throws IOException, InterruptedException {
-    double target = arguments.number("target", Double.POSITIVE_INFINITY);
     out.println("generation  evaluated  best fitness  mean fitness  hidden  synapses");
     long next = evolution.state().generation() + 1;
     while (evolution.state().generation() < last) {
