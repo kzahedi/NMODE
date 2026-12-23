@@ -209,7 +209,11 @@ Each phase ends with something that works. The next one starts after your OK.
 
 **Phase 1: network core and files**
 - `cholsey` and `reading`: genome, network, learning rules, JSON, old XML reader.
-- *Done when* new and old networks give the same outputs within 1e-12 over 10,000 steps for 1,000 random networks, except for bugs 2 and 3, which have their own tests.
+- *Done when*, for 1,000 random networks (tanh and sigmoid, conventional and dynamic synapses, both synapse types):
+  1. running freely for 10,000 steps beside the old code, all activations and outputs are bit-identical. This needs the old formulas and the old order: kappa * activation + bias, then the synapses in stored order.
+  2. every step in `reference/`, started from the recorded state, is within 1e-12 * max(1, |value|).
+- Bugs 2 and 3 have their own tests. Bug 3 can be fixed and stay bit-identical: return 1 or -1 for |x| > 20 and keep the old formula below.
+- Why not "within 1e-12 over 10,000 steps", as planned at first: measured with another order or formula, 17 to 79 of 1,000 networks with changing inputs drift apart further than that, although each single step is right.
 
 **Phase 2: evolution without a UI**
 - `wallingford`, `donnington` with the segmented pole balancer and parity, `newbury`.
