@@ -1,6 +1,6 @@
 // What all new modules have in common.
 plugins {
-    java
+    `java-library`
 }
 
 val libs = the<VersionCatalogsExtension>().named("libs")

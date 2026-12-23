@@ -13,5 +13,9 @@ dependencyResolutionManagement {
 }
 
 include("cholsey")
+include("reading")
+include("donnington")
+include("wallingford")
+include("brightwell")
 include("legacy")
 include("mockup")

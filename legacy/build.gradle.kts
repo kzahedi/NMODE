@@ -45,7 +45,9 @@ dependencies {
     runtimeOnly("crimson:crimson:1.1.3")
 
     // The new modules, for running them beside the old code.
-    testImplementation(project(":cholsey"))
+    for (module in listOf("cholsey", "reading", "donnington", "wallingford", "brightwell")) {
+        testImplementation(project(":$module"))
+    }
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
