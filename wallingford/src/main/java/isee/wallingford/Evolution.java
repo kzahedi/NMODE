@@ -167,7 +167,9 @@ public final class Evolution implements AutoCloseable {
 
   /** The offspring with this id. Always the same, so it can be made again if only the parent was saved. */
   static Genome child(RunConfig config, Mutation mutation, Genome parent, long id) {
-    return mutation.mutate(parent, Seeds.random(config.seed(), Seeds.MUTATION, id));
+    var random = Seeds.random(config.seed(), Seeds.MUTATION, id);
+    Mirror mirror = config.network().mirror();
+    return mirror == null ? mutation.mutate(parent, random) : mirror.full(mutation.mutate(mirror.half(parent), random));
   }
 
   private double fitness(Genome genome, long id, int number, Values settings) throws InterruptedException {

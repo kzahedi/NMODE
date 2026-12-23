@@ -23,6 +23,7 @@ public final class Main {
              --seed <n>  --threads <n>
              --start <network>              begins with this network
              --transfer tanh|sigmoid  --synapses conventional|dynamic  --rule <name>
+             --mirror <word>/<word>, like left/right: both sides share one controller
         isee resume <folder>                goes on with a run
              --generations <n>              until this generation (200 more)
              --target <fitness>  --threads <n>

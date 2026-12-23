@@ -352,6 +352,11 @@ public final class RunFolder implements AutoCloseable {
     } else {
       network.set("start", NetworkJson.toNode(config.network().start()));
     }
+    if (config.network().mirror() != null) {
+      ObjectNode mirror = network.putObject("mirror");
+      write(mirror.putArray("inputs"), config.network().mirror().inputs());
+      write(mirror.putArray("outputs"), config.network().mirror().outputs());
+    }
     root.set("evolution", settings(config.evolution()));
     ArrayNode changes = root.putArray("changes");
     for (RunConfig.Change change : config.changes()) {
@@ -408,8 +413,33 @@ public final class RunFolder implements AutoCloseable {
     }
   }
 
+  private static void write(ArrayNode array, List<Mirror.Pair> pairs) {
+    pairs.forEach(p -> array.addArray().add(p.one()).add(p.other()));
+  }
+
+  private static List<Mirror.Pair> pairs(JsonNode array) {
+    var pairs = new ArrayList<Mirror.Pair>();
+    for (JsonNode pair : array) {
+      if (pair.size() != 2 || !pair.get(0).isInt() || !pair.get(1).isInt()) {
+        throw new IllegalArgumentException("mirror: %s is not a pair of whole numbers".formatted(pair));
+      }
+      pairs.add(new Mirror.Pair(pair.get(0).asInt(), pair.get(1).asInt()));
+    }
+    return pairs;
+  }
+
   private static NetworkPlan plan(JsonNode node) throws IOException {
-    onlyKnown(node, List.of("transfer", "synapseMode", "learningRule", "start"));
+    onlyKnown(node, List.of("transfer", "synapseMode", "learningRule", "start", "mirror"));
+    NetworkPlan plan = planWithoutMirror(node);
+    if (!node.hasNonNull("mirror")) {
+      return plan;
+    }
+    JsonNode mirror = node.get("mirror");
+    onlyKnown(mirror, List.of("inputs", "outputs"));
+    return plan.withMirror(new Mirror(pairs(mirror.path("inputs")), pairs(mirror.path("outputs"))));
+  }
+
+  private static NetworkPlan planWithoutMirror(JsonNode node) throws IOException {
     if (node.hasNonNull("start")) {
       return NetworkPlan.from(NetworkJson.fromNode(node.get("start")));
     }

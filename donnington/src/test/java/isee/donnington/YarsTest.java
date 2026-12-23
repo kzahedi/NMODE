@@ -107,6 +107,56 @@ class YarsTest {
   }
 
   @Test
+  void penaltiesDoNotDependOnTheSign() throws Exception {
+    try (var yars = yars("", "reward", "left wheel: 1", "penalty", "left wheel: 0.5")) {
+      yars.reset(1);
+      for (double speed : new double[] {0.8, -0.8}) {
+        double wheel = speed;
+        double reward = 0;
+        for (int i = 0; i < 3; i++) {
+          Step step = yars.step(new double[] {speed, 0});
+          wheel = step.sensors()[1];
+          reward = step.reward();
+        }
+        assertEquals(wheel - 0.5 * Math.abs(wheel), reward, 1e-12);
+        assertEquals(Math.signum(speed), Math.signum(wheel));
+      }
+    }
+  }
+
+  @Test
+  void turningRoundCosts() throws Exception {
+    try (var yars = yars("", "reversalPenalty", "3")) {
+      yars.reset(1);
+      // Up, up, down, a little up (too little), down, still, up; the second motor always goes up.
+      double[] first = {0, 0.2, 0.4, 0.1, 0.105, -0.2, -0.2, 0.3};
+      double[] costs = {0, 0, 0, 3, 0, 0, 0, 3};
+      for (int i = 0; i < first.length; i++) {
+        assertEquals(-costs[i], yars.step(new double[] {first[i], 0.1 * i}).reward(), 1e-12, "step " + i);
+      }
+      yars.reset(1);
+      assertEquals(0, yars.step(new double[] {1, 1}).reward(), 1e-12);
+      assertEquals(0, yars.step(new double[] {0, 0}).reward(), 1e-12);
+    }
+  }
+
+  @Test
+  void limitEndsTheTrial() throws Exception {
+    for (double speed : new double[] {1, -1}) {
+      try (var yars = yars("ratio=10", "limits", "body position 1: 0.045", "steps", "100")) {
+        double before = yars.reset(1)[2];
+        int steps = 0;
+        Step step;
+        do {
+          step = yars.step(new double[] {speed, 0});
+          steps++;
+        } while (!step.finished());
+        assertTrue(Math.abs(step.sensors()[2]) > 0.045 && steps < 100, before + " after " + steps + ": " + step);
+      }
+    }
+  }
+
+  @Test
   void networkGetsOnlyTheChosenSensors() throws Exception {
     try (var yars = yars("", "inputs", "left wheel, front")) {
       assertEquals(List.of("left wheel", "front"), yars.spec().sensors().stream().map(Channel::name).toList());
@@ -240,6 +290,8 @@ class YarsTest {
     for (String reward : List.of("front", "front: much", "back: 1", ": 1")) {
       var e = assertThrows(IllegalArgumentException.class, () -> yars("", "reward", reward));
       assertTrue(e.getMessage().startsWith("reward"), e.getMessage());
+      assertThrows(IllegalArgumentException.class, () -> yars("", "penalty", reward));
+      assertThrows(IllegalArgumentException.class, () -> yars("", "limits", reward));
     }
     Path missing = folder.resolve("missing");
     var file = assertThrows(IllegalArgumentException.class, () -> new Yars(values(missing, missing)));

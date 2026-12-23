@@ -17,8 +17,10 @@ import java.util.Objects;
  *
  * @param learningRule its name, or null
  * @param start the first network, or null for one with inputs and outputs only; its kind replaces the other values
+ * @param mirror the two sides that share one controller, or null
  */
-public record NetworkPlan(Transfer transfer, SynapseMode synapseMode, String learningRule, Genome start) {
+public record NetworkPlan(
+    Transfer transfer, SynapseMode synapseMode, String learningRule, Genome start, Mirror mirror) {
   public static final NetworkPlan STANDARD = new NetworkPlan(Transfer.TANH, SynapseMode.CONVENTIONAL, null, null);
 
   public NetworkPlan {
@@ -34,6 +36,14 @@ public record NetworkPlan(Transfer transfer, SynapseMode synapseMode, String lea
     }
   }
 
+  public NetworkPlan(Transfer transfer, SynapseMode synapseMode, String learningRule, Genome start) {
+    this(transfer, synapseMode, learningRule, start, null);
+  }
+
+  public NetworkPlan withMirror(Mirror value) {
+    return new NetworkPlan(transfer, synapseMode, learningRule, start, value);
+  }
+
   public static NetworkPlan from(Genome start) {
     return new NetworkPlan(start.transfer(), start.synapseMode(), start.learningRule(), start);
   }
@@ -46,6 +56,9 @@ public record NetworkPlan(Transfer transfer, SynapseMode synapseMode, String lea
         throw new IllegalArgumentException(
             "The start network has %d inputs and %d outputs, but the task needs %d and %d"
                 .formatted(start.count(NeuronType.INPUT), start.count(NeuronType.OUTPUT), inputs, outputs));
+      }
+      if (mirror != null) {
+        mirror.check(start);
       }
       return start;
     }

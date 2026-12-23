@@ -2,6 +2,7 @@ package isee.newbury;
 
 import isee.cholsey.SynapseMode;
 import isee.cholsey.Transfer;
+import isee.donnington.Environment;
 import isee.donnington.Task;
 import isee.donnington.Tasks;
 import isee.donnington.Values;
@@ -9,6 +10,7 @@ import isee.wallingford.Evolution;
 import isee.wallingford.EvolutionSettings;
 import isee.wallingford.Generation;
 import isee.wallingford.Individual;
+import isee.wallingford.Mirror;
 import isee.wallingford.NetworkPlan;
 import isee.wallingford.RunConfig;
 import isee.wallingford.RunFolder;
@@ -37,7 +39,8 @@ final class Runs {
             args,
             List.of(
                 "task", "config", "generations", "target", "set", "seed", "threads", "start", "transfer", "synapses",
-                "rule"));
+                "rule",
+                "mirror"));
     Path folder = Path.of(arguments.next("the folder for the run"));
     arguments.end();
     RunConfig config = config(arguments);
@@ -101,11 +104,12 @@ final class Runs {
     Settings.Split changed = Settings.split(arguments.settings(), task);
     taskSettings.putAll(changed.task());
     evolution.putAll(changed.evolution());
+    var values = new Values(task.parameters(), taskSettings);
     return new RunConfig(
         arguments.whole("seed", seed),
         task,
-        new Values(task.parameters(), taskSettings),
-        network(arguments, network),
+        values,
+        mirrored(arguments, network(arguments, network).withMirror(network.mirror()), task, values),
         EvolutionSettings.of(evolution),
         changes);
   }
@@ -128,6 +132,23 @@ final class Runs {
             : SynapseMode.valueOf(oneOf("synapses", synapses, "conventional", "dynamic")),
         rule == null ? given.learningRule() : rule,
         null);
+  }
+
+  private static NetworkPlan mirrored(Arguments arguments, NetworkPlan plan, Task task, Values values) {
+    String words = arguments.text("mirror", null);
+    if (words == null) {
+      return plan;
+    }
+    String[] sides = words.split("/", -1);
+    if (sides.length != 2) {
+      throw new UsageException("--mirror needs two words that tell the sides apart, like left/right");
+    }
+    // Only the simulator knows the names.
+    try (Environment environment = task.create(values)) {
+      return plan.withMirror(Mirror.of(environment.spec(), sides[0], sides[1]));
+    } catch (IllegalArgumentException e) {
+      throw new UsageException(e.getMessage());
+    }
   }
 
   private static String oneOf(String option, String value, String... allowed) {

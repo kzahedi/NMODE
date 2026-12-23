@@ -11,7 +11,7 @@ import java.util.List;
  * A robot in the simulator YARS. Every instance starts its own YARS, so several can run at the same time; each YARS
  * looks for a free port itself. The configuration file must have exactly one robot with the controller "TCPIP".
  *
- * <p>YARS knows no fitness, so the reward is a weighted sum of sensors, for example the speeds of the wheels. It cannot
+ * <p>YARS knows no fitness, so the reward is a weighted sum of sensors, for example the speeds of the wheels, minus penalties. It cannot
  * take a random start either: every trial starts in the same way, whatever the seed.
  *
  * <p>If YARS crashes or does not answer in time, {@link #step} throws a {@link YarsException} and the next
@@ -20,6 +20,8 @@ import java.util.List;
 public final class Yars implements Environment {
   /** YARS leaves two files open at every reset. With the usual limit of 256 files it ends at the 126th. */
   private static final int MAX_RESETS = 100;
+  /** Of a motor command, in the units of YARS. */
+  private static final double SMALLEST_CHANGE = 0.01;
 
   static final List<Parameter> PARAMETERS =
       List.of(
@@ -28,6 +30,9 @@ public final class Yars implements Environment {
           Parameter.whole("steps", "Duration in steps of the controller", 1, 1_000_000, 600),
           Parameter.text("inputs", "Sensors that the network gets, separated by commas; empty means all", ""),
           Parameter.text("reward", "Points per step: \"sensor: weight, sensor: weight\"; empty means none", ""),
+          Parameter.text("penalty", "Points lost per step, as for reward, but the sign of the sensor does not matter", ""),
+          Parameter.text("limits", "Ends the trial: \"sensor: limit\", if it is above the limit or below -limit", ""),
+          Parameter.number("reversalPenalty", "Points lost whenever a motor command changes its direction", 0, 1e6, 0),
           Parameter.onOff("window", "Show the window of YARS", false),
           Parameter.number("timeout", "Longest wait for an answer in s", 0.1, 600, 20));
 
@@ -41,12 +46,17 @@ public final class Yars implements Environment {
   private final int actuators;
   private final int[] inputs;
   private final double[] weights;
+  private final double[] penalties;
+  private final double[] limits;
+  private final double reversalPenalty;
 
   private YarsProcess process;
   private YarsClient client;
   private YarsClient.Robot robot;
   private int resets;
   private int steps;
+  private double[] lastValues;
+  private double[] lastChanges;
   private boolean finished = true;
   private boolean closed;
 
@@ -59,6 +69,7 @@ public final class Yars implements Environment {
     configuration = file(values, "configuration");
     maxSteps = values.whole("steps");
     window = values.on("window");
+    reversalPenalty = values.number("reversalPenalty");
     timeout = Duration.ofMillis(Math.round(1000 * values.number("timeout")));
     try {
       start();
@@ -68,7 +79,9 @@ public final class Yars implements Environment {
     try {
       List<String> names = robot.sensors().stream().map(Channel::name).toList();
       inputs = inputs(values.text("inputs"), names);
-      weights = weights(values.text("reward"), names);
+      weights = weights("reward", values.text("reward"), names, 0);
+      penalties = weights("penalty", values.text("penalty"), names, 0);
+      limits = weights("limits", values.text("limits"), names, Double.POSITIVE_INFINITY);
     } catch (IllegalArgumentException e) {
       close();
       throw e;
@@ -95,18 +108,20 @@ public final class Yars implements Environment {
     return Arrays.stream(text.split(",")).mapToInt(name -> index("inputs", name, names)).toArray();
   }
 
-  private static double[] weights(String text, List<String> names) {
+  /** The numbers in a text like "sensor: number, sensor: number"; sensors that are not in it get the other one. */
+  private static double[] weights(String setting, String text, List<String> names, double otherwise) {
     double[] weights = new double[names.size()];
+    Arrays.fill(weights, otherwise);
     if (text.isBlank()) {
       return weights;
     }
     for (String part : text.split(",")) {
       int colon = part.lastIndexOf(':');
       try {
-        weights[index("reward", part.substring(0, Math.max(colon, 0)), names)] +=
+        weights[index(setting, part.substring(0, Math.max(colon, 0)), names)] =
             Double.parseDouble(part.substring(colon + 1));
       } catch (NumberFormatException e) {
-        throw new IllegalArgumentException("reward: \"%s\" has no weight".formatted(part.strip()), e);
+        throw new IllegalArgumentException("%s: \"%s\" has no number".formatted(setting, part.strip()), e);
       }
     }
     return weights;
@@ -165,6 +180,8 @@ public final class Yars implements Environment {
     client = new YarsClient(port, timeout);
     double[] sensors = client.sensors();
     steps = 0;
+    lastValues = null;
+    lastChanges = new double[actuators];
     finished = false;
     return selected(sensors);
   }
@@ -190,13 +207,31 @@ public final class Yars implements Environment {
       throw failure(e);
     }
     steps++;
-    double reward = 0;
+    double reward = -reversalPenalty * reversals(values);
+    boolean beyond = false;
     for (int i = 0; i < weights.length; i++) {
-      reward += weights[i] * sensors[i];
+      reward += weights[i] * sensors[i] - penalties[i] * Math.abs(sensors[i]);
+      beyond |= Math.abs(sensors[i]) > limits[i];
     }
     boolean broken = !Arrays.stream(sensors).allMatch(Double::isFinite);
-    finished = broken || steps == maxSteps;
+    finished = broken || beyond || steps == maxSteps;
     return new Step(selected(sensors), broken ? 0 : reward, finished);
+  }
+
+  /** How many motor commands turn round in this step. Very small changes do not count. */
+  private int reversals(double[] values) {
+    int reversals = 0;
+    for (int i = 0; lastValues != null && i < values.length; i++) {
+      double change = values[i] - lastValues[i];
+      if (Math.abs(change) > SMALLEST_CHANGE) {
+        if (change * lastChanges[i] < 0) {
+          reversals++;
+        }
+        lastChanges[i] = change;
+      }
+    }
+    lastValues = values;
+    return reversals;
   }
 
   private double[] selected(double[] sensors) {
