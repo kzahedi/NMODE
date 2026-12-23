@@ -41,6 +41,7 @@ final class ModulesView extends BorderPane {
   private final PlanMap map;
   private final VBox designs = new VBox(2);
   private final VBox free = new VBox(6);
+  private final VBox freedom = new VBox(6);
   private final VBox inspector = Ui.column(10, "inspector");
   private final VBox size = new VBox(6);
   private final Label problem = Ui.label("", "problem");
@@ -69,7 +70,7 @@ final class ModulesView extends BorderPane {
         Ui.column(
             10, "inspector", Ui.label("Designs", "heading"), designs,
             Ui.label("A design evolves once and can have several places.", "help"), Ui.label("Add", "group"), add, free,
-            Ui.label("Files", "group"), files);
+            Ui.label("Evolution may", "group"), freedom, Ui.label("Files", "group"), files);
     var leftScroll = Ui.scroll(left, 252);
     leftScroll.getStyleClass().add("sidebar");
     setLeft(leftScroll);
@@ -179,6 +180,7 @@ final class ModulesView extends BorderPane {
       designs.getChildren().add(button);
     }
     refreshFree();
+    refreshFreedom();
     refreshSize();
     List<String> problems = plan.plan().problems();
     problem.setText(problems.isEmpty() ? "" : problems.getFirst() + (problems.size() > 1 ? ". And " + (problems.size() - 1) + " more" : ""));
@@ -196,6 +198,24 @@ final class ModulesView extends BorderPane {
     return String.format(
         Locale.ROOT, "#%02X%02X%02X", Math.round(c.getRed() * 255), Math.round(c.getGreen() * 255),
         Math.round(c.getBlue() * 255));
+  }
+
+  /** What evolution may change in the plan during the run. */
+  private void refreshFreedom() {
+    ModulePlan.Freedom f = plan.freedom();
+    freedom.getChildren().setAll(
+        onOff("Split designs", f.split(), on -> plan.setFreedom(new ModulePlan.Freedom(on, f.merge(), f.connections(), f.modules()))),
+        onOff("Merge designs", f.merge(), on -> plan.setFreedom(new ModulePlan.Freedom(f.split(), on, f.connections(), f.modules()))),
+        onOff("Add connections", f.connections(), on -> plan.setFreedom(new ModulePlan.Freedom(f.split(), f.merge(), on, f.modules()))));
+  }
+
+  private Node onOff(String name, boolean value, java.util.function.Consumer<Boolean> change) {
+    var on = new SimpleObjectProperty<>(value);
+    on.addListener((o, a, b) -> act(() -> change.accept(b)));
+    var label = Ui.label(name, "label");
+    label.setMaxWidth(Double.MAX_VALUE);
+    HBox.setHgrow(label, Priority.ALWAYS);
+    return Ui.row(8, label, Ui.choice(on, v -> v ? "On" : "Off", List.of(true, false)));
   }
 
   private void refreshFree() {
@@ -343,11 +363,12 @@ final class ModulesView extends BorderPane {
       nodes.add(Ui.button("Begin without synapses", "link", () -> act(() -> plan.setStart(design, null))));
     }
     nodes.add(Ui.button("Take a network from a run", "link", () -> networkFromRun(design)));
-    var evolve = new SimpleObjectProperty<>(design.evolve());
-    evolve.addListener((o, a, b) -> act(() -> plan.setEvolve(design, b)));
-    var row = Ui.row(24, Ui.label("Evolve this design", "label"), Ui.choice(evolve, on -> on ? "On" : "Off", List.of(true, false)));
-    nodes.add(row);
-    nodes.add(Ui.label("Off: the network stays as it is.", "help"));
+    nodes.add(onOff("Evolve this design", design.evolve(), on -> plan.setEvolve(design, on)));
+    if (design.evolve()) {
+      nodes.add(onOff("Exchange between parents", design.swap(), on -> plan.setSwap(design, on)));
+    } else {
+      nodes.add(Ui.label("The network stays as it is.", "help"));
+    }
     nodes.add(
         Ui.button(
             "Remove this place", "plain",

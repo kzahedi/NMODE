@@ -119,6 +119,18 @@ In the window, choose "Modules" under "New experiment" and open the plan. The pr
 
 `nmode run <folder> --task yars ... --modules plan.json` starts with a plan. An `.xml` file of the first NMODE works as well; the best individual in it is taken, with its networks. The plan becomes a part of `config.json`, under `network.modules`. Every motor must be in exactly one module. A sensor in no module is not used.
 
+Each child can differ from its parent in more than its values. These chances are in the group "Modules" of the settings:
+
+| Setting | What happens |
+|---|---|
+| `stepChange` | Each design has its own step size, and it is inherited with small changes. So a design that works well can come to change in smaller steps than one that does not |
+| `splitDesign` | A design with several places becomes two with the same network. Places next to each other stay together. The movements stay the same at first |
+| `mergeDesigns` | Two designs with the same sensors, motors and numbers of signals become one |
+| `changeConnections` | Two modules get a new connection, which changes nothing at first, or the weakest connection that evolution made goes. Those of the plan stay |
+| `crossover` | The child has a second parent. If the networks have at least 80% of their synapses in common, all values come to lie between those of both. Otherwise one whole design comes from the second parent |
+
+Splitting, merging and connections can be switched off on the page of the plan. `balanced`, in the group "Mutation", counts new synapses per existing synapse instead of per possible pair, so networks do not grow by themselves.
+
 Modules need conventional synapses without a learning rule, and cannot be combined with `--mirror` or `--start`.
 
 ## The run folder

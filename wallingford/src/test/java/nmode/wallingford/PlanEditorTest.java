@@ -130,11 +130,11 @@ class PlanEditorTest {
     PlanEditor editor = ant(Proposal.PAIRS);
     editor.adapt(ModulePlan.names(SPEC.sensors()), ModulePlan.names(SPEC.motors()));
     ModulePlan plan = editor.plan();
-    var mutation = new Mutation(EvolutionSettings.of(java.util.Map.of("newSynapse", "0.4", "newNeuron", "0.1")));
+    var settings = EvolutionSettings.of(java.util.Map.of("newSynapse", "0.4", "newNeuron", "0.1"));
     Modules modules = NetworkPlan.STANDARD.withModules(plan).first(SPEC, EvolutionSettings.standard()).modules();
-    var random = new SplittableRandom(3);
+    var changes = new ModuleChanges(plan, new Mutation(settings), settings, new SplittableRandom(3));
     for (int i = 0; i < 6; i++) {
-      modules = modules.mutate(plan, mutation, random);
+      modules = changes.mutate(modules);
     }
     return PlanEditor.of(plan.withStarts(modules.parts().stream().map(Modules.Part::network).toList()));
   }

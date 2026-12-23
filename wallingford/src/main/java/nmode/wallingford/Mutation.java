@@ -38,6 +38,7 @@ public final class Mutation {
   private final double connectivity;
   private final int maxHidden;
   private final boolean dale;
+  private final boolean balanced;
   private final boolean legacy;
   private final RuleParameters ruleStart;
   private final RuleChange[] ruleChanges = new RuleChange[EvolutionSettings.RULE_PARAMETERS.size()];
@@ -61,6 +62,7 @@ public final class Mutation {
     connectivity = settings.number("connectivity");
     maxHidden = settings.whole("maxHidden");
     dale = settings.on("dale");
+    balanced = settings.on("balanced");
     legacy = settings.on("legacy");
     ruleStart = ruleStart(settings);
     for (int i = 0; i < ruleChanges.length; i++) {
@@ -72,6 +74,10 @@ public final class Mutation {
               settings.number(name + "Min"),
               settings.number(name + "Max"));
     }
+  }
+
+  double weightStep() {
+    return weightStep;
   }
 
   /** The parameters of the learning rule in the first networks. */
@@ -86,7 +92,7 @@ public final class Mutation {
   }
 
   public Genome mutate(Genome parent, RandomGenerator random) {
-    return mutate(parent, random, neuron -> true, neuron -> true);
+    return mutate(parent, random, neuron -> true, neuron -> true, 1);
   }
 
   /**
@@ -94,14 +100,16 @@ public final class Mutation {
    *
    * @param sends whether a new synapse may come from the neuron with this index
    * @param receives whether a new synapse may go to it
+   * @param scale makes all steps of weights and biases larger or smaller
    */
-  Genome mutate(Genome parent, RandomGenerator random, IntPredicate sends, IntPredicate receives) {
-    return new Draft(parent, random, sends, receives).mutate();
+  Genome mutate(
+      Genome parent, RandomGenerator random, IntPredicate sends, IntPredicate receives, double scale) {
+    return new Draft(parent, random, sends, receives, scale).mutate();
   }
 
   /** Changes a single weight, as those of all synapses. */
-  double changeWeight(double weight, RandomGenerator random) {
-    return happens(weightProbability, random) ? move(weight, weightStep, weightLimit, false, random) : weight;
+  double changeWeight(double weight, RandomGenerator random, double scale) {
+    return happens(weightProbability, random) ? move(weight, scale * weightStep, weightLimit, false, random) : weight;
   }
 
   private static boolean happens(double probability, RandomGenerator random) {
@@ -133,15 +141,17 @@ public final class Mutation {
     private final RandomGenerator random;
     private final IntPredicate sends;
     private final IntPredicate receives;
+    private final double scale;
     private final boolean dynamic;
     private final List<NeuronGene> neurons;
     private final List<SynapseGene> synapses;
 
-    Draft(Genome parent, RandomGenerator random, IntPredicate sends, IntPredicate receives) {
+    Draft(Genome parent, RandomGenerator random, IntPredicate sends, IntPredicate receives, double scale) {
       this.parent = parent;
       this.random = random;
       this.sends = sends;
       this.receives = receives;
+      this.scale = scale;
       dynamic = parent.synapseMode() == SynapseMode.DYNAMIC;
       neurons = new ArrayList<>(parent.neurons());
       synapses = new ArrayList<>(parent.synapses());
@@ -149,7 +159,7 @@ public final class Mutation {
 
     Genome mutate() {
       changeSynapses();
-      changeNeurons(biasProbability, n -> n.withBias(move(n.bias(), biasStep, biasLimit, legacy)));
+      changeNeurons(biasProbability, n -> n.withBias(move(n.bias(), scale * biasStep, biasLimit, legacy)));
       changeNeurons(kappaProbability, n -> n.withKappa(move(n.kappa(), kappaStep, kappaLimit, false)));
       addSynapses();
       addNeurons();
@@ -189,7 +199,7 @@ public final class Mutation {
               i,
               dynamic
                   ? s.withType(opposite(s.type()))
-                  : s.withStrength(move(s.strength(), weightStep, weightLimit, false)));
+                  : s.withStrength(move(s.strength(), scale * weightStep, weightLimit, false)));
         }
       }
     }
@@ -242,21 +252,33 @@ public final class Mutation {
       if (newSynapse <= 0) {
         return;
       }
+      double probability = balanced ? balancedProbability() : newSynapse;
       for (int source = 0; source < neurons.size(); source++) {
         for (int target = 0; target < neurons.size(); target++) {
           if (canSend(source)
               && canReceive(target)
               && !connected(source, target)
-              && happens(newSynapse)) {
+              && happens(probability)) {
             addSynapse(source, target);
           }
         }
       }
     }
 
+    /** So that a network gets as many new synapses as it loses if both chances are equal, however large it is. */
+    private double balancedProbability() {
+      int free = 0;
+      for (int source = 0; source < neurons.size(); source++) {
+        for (int target = 0; target < neurons.size(); target++) {
+          free += canSend(source) && canReceive(target) && !connected(source, target) ? 1 : 0;
+        }
+      }
+      return free == 0 ? 0 : Math.min(1, newSynapse * Math.max(1, synapses.size()) / free);
+    }
+
     private void addSynapse(int source, int target) {
       synapses.add(
-          SynapseGene.of(source, target, weightStep * random.nextGaussian()).withType(newType(source)));
+          SynapseGene.of(source, target, scale * weightStep * random.nextGaussian()).withType(newType(source)));
     }
 
     /** Bug 9: in the original, all new dynamic synapses are inhibitory and Dale's rule does nothing. */

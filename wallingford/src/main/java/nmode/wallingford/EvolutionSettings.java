@@ -18,6 +18,7 @@ import java.util.Map;
 public final class EvolutionSettings {
   public static final String SELECTION = "Selection";
   public static final String MUTATION = "Mutation";
+  public static final String MODULES = "Modules";
   public static final String COSTS = "Costs";
   public static final String EVALUATION = "Evaluation";
   public static final String LEARNING = "Learning rule";
@@ -70,7 +71,16 @@ public final class EvolutionSettings {
             number("lostNeuron", "Chance for each hidden neuron", 0, 1, 0.4),
             number("connectivity", "How likely a new neuron is connected to each other one, per direction", 0, 1, 0.5),
             whole("maxHidden", "No new neurons from this number of hidden ones on", 0, 100_000, 100),
+            onOff("balanced", "New synapses count per existing synapse, as lost ones do, so networks grow less", false),
             onOff("dale", "Dale's rule: all dynamic synapses from a neuron have the same sign", false)));
+    groups.put(
+        MODULES,
+        List.of(
+            number("stepChange", "How much the step size of a design differs from that of its parent. 0: never", 0, 2, 0.2),
+            number("splitDesign", "Chance that a design with several places becomes two", 0, 1, 0.03),
+            number("mergeDesigns", "Chance that two designs with the same sensors and motors become one", 0, 1, 0.01),
+            number("changeConnections", "Chance for a new or a lost connection between two modules", 0, 1, 0.03),
+            number("crossover", "How many children have two parents", 0, 1, 0.2)));
     groups.put(
         COSTS,
         List.of(

@@ -8,30 +8,29 @@ import nmode.cholsey.SynapseMode;
 import nmode.cholsey.Transfer;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
-import java.util.random.RandomGenerator;
 
 /**
  * The networks of all modules of one individual. {@link #whole} puts them together to the network that controls the
  * robot, so everything that runs, draws or analyses networks needs to know nothing about modules.
  *
- * @param parts the networks, first those of the designs in the plan, in the same order
+ * @param parts the networks. At first there is one for each design in the plan
  * @param uses for each place of the plan the number of its part
- * @param links weights of the direct connections, in the order of the plan, first there and then back
+ * @param connections those of the plan and what evolution made of them
  */
-public record Modules(List<Part> parts, List<Integer> uses, List<Double> links) {
+public record Modules(List<Part> parts, List<Integer> uses, List<ModulePlan.Connection> connections) {
 
   /**
    * @param id stays the same as long as the design lives, so relatives can be found in other individuals
    * @param design number of the design in the plan that it comes from
+   * @param step makes the steps of its weights and biases larger or smaller. It is inherited with small changes
    */
-  public record Part(long id, int design, Genome network) {}
+  public record Part(long id, int design, double step, Genome network) {}
 
   public Modules {
     parts = List.copyOf(parts);
     uses = List.copyOf(uses);
-    links = List.copyOf(links);
+    connections = List.copyOf(connections);
   }
 
   static Modules first(ModulePlan plan, Transfer transfer, NeuronGene neuron) {
@@ -49,45 +48,47 @@ public record Modules(List<Part> parts, List<Integer> uses, List<Double> links) 
         throw new IllegalArgumentException(
             "modules: the network of \"%s\" is of another kind than the run".formatted(plan.designs().get(d).name()));
       }
-      parts.add(new Part(d, d, start));
+      parts.add(new Part(d, d, 1, start));
     }
     return new Modules(
-        parts, plan.places().stream().map(ModulePlan.Place::design).toList(), Collections.nCopies(plan.links(), 0.0));
+        parts, plan.places().stream().map(ModulePlan.Place::design).toList(), plan.connections());
   }
 
   private static NeuronGene output(NeuronGene like) {
     return NeuronGene.of(NeuronType.OUTPUT).withParameters(like.parameters());
   }
 
-  /** Changes every design once, however many places it has. */
-  Modules mutate(ModulePlan plan, Mutation mutation, RandomGenerator random) {
-    var changed = new ArrayList<Part>();
+  /**
+   * The plan as it is in this individual, with one design for each part, in the same order. Evolution may have split
+   * designs, made one out of two, or changed connections.
+   */
+  ModulePlan now(ModulePlan plan) {
+    var names = new ArrayList<String>();
+    var designs = new ArrayList<ModulePlan.Design>();
     for (Part part : parts) {
-      if (!plan.designs().get(part.design()).evolve()) {
-        changed.add(part);
-        continue;
+      ModulePlan.Design origin = plan.designs().get(part.design());
+      String name = origin.name();
+      for (int i = 2; names.contains(name); i++) {
+        name = origin.name() + " " + i;
       }
-      ModulePlan.Shape shape = plan.shape(part.design());
-      Genome network = mutation.mutate(part.network(), random, shape::sends, shape::receives);
-      changed.add(new Part(part.id(), part.design(), shape.coupling() ? withoutForeign(network, shape) : network));
+      names.add(name);
+      designs.add(new ModulePlan.Design(name, origin.coupling(), origin.evolve(), origin.swap(), part.network()));
     }
-    return new Modules(changed, uses, links.stream().map(w -> mutation.changeWeight(w, random)).toList());
-  }
-
-  /** What belongs to the neighbours of a coupling has its values there, and here only a place. */
-  private static Genome withoutForeign(Genome network, ModulePlan.Shape shape) {
-    var neurons = new ArrayList<>(network.neurons());
-    for (int i = shape.sensors(); i < shape.fixed(); i++) {
-      neurons.set(i, NeuronGene.of(NeuronType.OUTPUT));
+    var places = new ArrayList<ModulePlan.Place>();
+    for (int p = 0; p < uses.size(); p++) {
+      ModulePlan.Place old = plan.places().get(p);
+      places.add(
+          new ModulePlan.Place(old.name(), uses.get(p), old.sensors(), old.motors(), old.mirrored(), old.x(), old.y()));
     }
-    return network.with(neurons, network.synapses());
+    return new ModulePlan(plan.sensors(), plan.motors(), designs, places, connections, plan.freedom());
   }
 
   /**
    * One network for the robot: all sensors, all motors, and then place by place its neurons for signals and its hidden
    * ones.
    */
-  Genome whole(ModulePlan plan) {
+  Genome whole(ModulePlan original) {
+    ModulePlan plan = now(original);
     int sensors = plan.sensors().size();
     int motors = plan.motors().size();
     var neurons = new ArrayList<NeuronGene>();
@@ -99,7 +100,7 @@ public record Modules(List<Part> parts, List<Integer> uses, List<Double> links) 
     for (int p = 0; p < where.length; p++) {
       ModulePlan.Place place = plan.places().get(p);
       Part part = parts.get(uses.get(p));
-      ModulePlan.Shape shape = plan.shape(part.design());
+      ModulePlan.Shape shape = plan.shape(uses.get(p));
       where[p] = new int[part.network().neurons().size()];
       Arrays.fill(where[p], -1);
       for (int i = 0; i < where[p].length; i++) {
@@ -130,22 +131,21 @@ public record Modules(List<Part> parts, List<Integer> uses, List<Double> links) 
   }
 
   /** Gives the signals of all connections to the neurons of the modules, one after the other. */
-  private void connect(ModulePlan plan, int[][] where, List<SynapseGene> synapses) {
+  private static void connect(ModulePlan plan, int[][] where, List<SynapseGene> synapses) {
     int[] nextIn = new int[where.length];
     int[] nextOut = new int[where.length];
-    int link = 0;
     for (ModulePlan.Connection c : plan.connections()) {
       for (int k = 0; k < c.there() + c.back(); k++) {
         int from = k < c.there() ? c.one() : c.other();
         int to = k < c.there() ? c.other() : c.one();
-        ModulePlan.Shape sender = plan.shape(parts.get(uses.get(from)).design());
-        ModulePlan.Shape receiver = plan.shape(parts.get(uses.get(to)).design());
+        ModulePlan.Shape sender = plan.shape(plan.places().get(from).design());
+        ModulePlan.Shape receiver = plan.shape(plan.places().get(to).design());
         if (sender.coupling()) {
           where[from][sender.firstIn() + nextIn[from]++] = where[to][receiver.firstIn() + nextIn[to]++];
         } else if (receiver.coupling()) {
           where[to][receiver.firstOut() + nextOut[to]++] = where[from][sender.firstOut() + nextOut[from]++];
         } else {
-          double weight = links.get(link++);
+          double weight = c.weight(k);
           int source = where[from][sender.firstOut() + nextOut[from]++];
           int target = where[to][receiver.firstIn() + nextIn[to]++];
           if (weight != 0) {
@@ -156,7 +156,7 @@ public record Modules(List<Part> parts, List<Integer> uses, List<Double> links) 
     }
   }
 
-  private static NeuronGene hidden(NeuronGene n) {
+  static NeuronGene hidden(NeuronGene n) {
     return new NeuronGene(
         NeuronType.HIDDEN, n.bias(), n.kappa(), n.transmitter(), n.receptor(), n.parameters(), n.process(), n.dale());
   }

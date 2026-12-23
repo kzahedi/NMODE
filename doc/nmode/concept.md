@@ -20,11 +20,11 @@ Copied and mirrored modules, connections as the only way between modules, whole 
 ## What is new
 
 1. **Splitting**: a design with several places may become two. Both start as exact copies, so the walk does not change at first. Evolution can begin with one leg for all and find out itself whether front legs need to be different.
-2. **Matching by descent**: every design and every neuron keeps its number for good. Parents exchange designs of the same origin, not those at the same position in a list, so they may have different numbers of designs.
+2. **Matching by descent**: every design keeps its number for good. Parents exchange designs of the same origin, not those at the same position in a list, so they may have different numbers of designs. Neurons have no numbers of their own: two networks count as close relatives if they have equally many neurons and at least 80% of their synapses in common, and only then are their values mixed.
 3. **Exchanged designs get time**: they did not evolve with the rest. The first NMODE already protects young individuals; here a child with an exchanged design counts as young again.
 4. **Different ways of walking are kept**: an archive with the best ant for each combination of, for example, step rhythm and share of feet on the ground. Parents come from all of it.
 5. **Step sizes that adapt**: each design has its own, and it is inherited. In our test 38% of the children were better than the parent with very small steps, and 10% with the present settings.
-6. **Growth in balance**: the numbers of new and lost synapses are chosen per child and no longer per possible pair.
+6. **Growth in balance**: with the setting `balanced`, new synapses count per existing synapse, like lost ones, and no longer per possible pair. It is off by default.
 
 ## The page
 
@@ -74,8 +74,8 @@ The plan becomes a part of `config.json`. Files of the first NMODE (`<module>`, 
 ## Order
 
 1. Plan, designs and places, import, and a check that the 2017 ant walks the same way as before. **Built.** The motors of the best 2017 ant differ by less than 1e-12 in 1,000 steps from the formulas of the old program.
-2. Mutation inside designs with adapting steps, splitting, exchange between parents.
-3. The page.
+2. The page. **Built.**
+3. Mutation inside designs with adapting steps, splitting, merging, new connections, exchange between parents. **Built.** A split and a new connection leave the movements the same at first; tests check this. Whether all this finds better ants is open until step 5. That a child with an exchanged design counts as young comes with step 4.
 4. Archive of ways of walking, and age.
 5. Comparison: with and without modules, the same number of trials, several seeds each.
 

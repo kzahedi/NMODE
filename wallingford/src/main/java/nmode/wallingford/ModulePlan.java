@@ -58,8 +58,26 @@ public record ModulePlan(
    * @param other number of another place
    * @param there how many signals go from one to the other
    * @param back how many go the other way
+   * @param weights one for each signal, first those there; empty if they are all 0. Only between two modules, because a
+   *     coupling has its own synapses
    */
-  public record Connection(int one, int other, int there, int back) {}
+  public record Connection(int one, int other, int there, int back, List<Double> weights) {
+    public Connection {
+      weights = List.copyOf(weights);
+    }
+
+    public Connection(int one, int other, int there, int back) {
+      this(one, other, there, back, List.of());
+    }
+
+    double weight(int signal) {
+      return weights.isEmpty() ? 0 : weights.get(signal);
+    }
+
+    Connection withWeights(List<Double> values) {
+      return new Connection(one, other, there, back, values);
+    }
+  }
 
   /** What evolution may do with the plan itself. */
   public record Freedom(boolean split, boolean merge, boolean connections, boolean modules) {
@@ -140,6 +158,9 @@ public record ModulePlan(
       }
       if (c.there() < 0 || c.back() < 0) {
         found.add("The number of signals between " + names + " is below 0");
+      }
+      if (!c.weights().isEmpty() && c.weights().size() != c.there() + c.back()) {
+        found.add("The signals between " + names + " need one weight each");
       }
       if (coupling(c.one()) && coupling(c.other())) {
         found.add(names + " are both couplings. Connect them over a module");
@@ -239,7 +260,7 @@ public record ModulePlan(
   }
 
   /** How many signals this place gets from its neighbours, or gives them. In a coupling it is the other way round. */
-  private int signals(int place, boolean in) {
+  int signals(int place, boolean in) {
     boolean arriving = in != coupling(place);
     int sum = 0;
     for (Connection c : connections) {

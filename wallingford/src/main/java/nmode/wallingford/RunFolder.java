@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.LongStream;
 
 /**
  * A run on disk:
@@ -55,6 +56,8 @@ public final class RunFolder implements AutoCloseable {
       "generation,evaluated,bestFitness,meanFitness,deviation,bestAfterCosts,bestId,bestHidden,bestSynapses,"
           + "meanHidden,meanSynapses";
   static final String INDIVIDUALS = "generation,id,parent,born,fitness,afterCosts,offspring,hidden,synapses";
+  /** Another column, only in runs with modules. */
+  private static final String MATE = ",mate";
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -68,7 +71,15 @@ public final class RunFolder implements AutoCloseable {
       double afterCosts,
       int offspring,
       int hidden,
-      int synapses) {
+      int synapses,
+      long mate) {
+    /** With one parent. */
+    public Entry(
+        int generation, long id, long parent, int born, double fitness, double afterCosts, int offspring, int hidden,
+        int synapses) {
+      this(generation, id, parent, born, fitness, afterCosts, offspring, hidden, synapses, -1);
+    }
+
     static Entry of(int generation, Individual i) {
       return new Entry(
           generation,
@@ -79,7 +90,8 @@ public final class RunFolder implements AutoCloseable {
           i.afterCosts(),
           i.offspring(),
           i.hidden(),
-          i.genome().synapses().size());
+          i.genome().synapses().size(),
+          i.mate());
     }
   }
 
@@ -102,7 +114,7 @@ public final class RunFolder implements AutoCloseable {
     try {
       checkEmpty(folder); // Another program may have been faster.
       Files.writeString(folder.resolve("generations.csv"), GENERATIONS + "\n");
-      Files.writeString(folder.resolve("individuals.csv"), INDIVIDUALS + "\n");
+      Files.writeString(folder.resolve("individuals.csv"), INDIVIDUALS + (config.network().modules() == null ? "" : MATE) + "\n");
       Files.writeString(folder.resolve("networks.jsonl"), "");
       run.writeConfig(config);
       return run;
@@ -184,7 +196,9 @@ public final class RunFolder implements AutoCloseable {
     append("generations.csv", List.of(line(generation)));
     append(
         "individuals.csv",
-        generation.individuals().stream().map(i -> line(Entry.of(number, i))).toList());
+        generation.individuals().stream()
+            .map(i -> line(Entry.of(number, i)) + (i.modules() == null ? "" : "," + i.mate()))
+            .toList());
     var networks = new ArrayList<String>();
     for (Individual i : evolution.state().survivors()) {
       if (i.born() == number) {
@@ -301,7 +315,8 @@ public final class RunFolder implements AutoCloseable {
         Double.parseDouble(v[5]),
         Integer.parseInt(v[6]),
         Integer.parseInt(v[7]),
-        Integer.parseInt(v[8]));
+        Integer.parseInt(v[8]),
+        v.length > 9 ? Long.parseLong(v[9]) : -1);
   }
 
   /**
@@ -334,7 +349,7 @@ public final class RunFolder implements AutoCloseable {
         });
     return best.isEmpty()
         ? plan
-        : plan.withStarts(modules(best.getFirst().id()).parts().stream().map(Modules.Part::network).toList());
+        : modules(best.getFirst().id()).now(plan);
   }
 
   private static double rank(Entry e) {
@@ -351,16 +366,18 @@ public final class RunFolder implements AutoCloseable {
       throw new IllegalArgumentException("There is no individual " + id + " in " + folder);
     }
     long parent = found.getFirst().parent();
-    Map<Long, Body> saved = networks(List.of(id, parent));
+    long mate = found.getFirst().mate();
+    Map<Long, Body> saved = networks(LongStream.of(id, parent, mate).filter(i -> i > 0).distinct().boxed().toList());
     if (saved.containsKey(id)) {
       return saved.get(id);
     }
     Body from = parent == 0 ? first() : saved.get(parent);
-    if (from == null) {
-      throw new IOException("networks.jsonl in " + folder + " lacks individual " + parent);
+    Body other = mate == 0 ? first() : saved.get(mate);
+    if (from == null || mate >= 0 && other == null) {
+      throw new IOException("networks.jsonl in " + folder + " lacks individual " + (from == null ? parent : mate));
     }
     RunConfig config = config();
-    return Evolution.child(config, new Mutation(config.evolutionAt(found.getFirst().born())), from, id);
+    return Evolution.child(config, config.evolutionAt(found.getFirst().born()), from, other, id);
   }
 
   private Body first() throws IOException {
@@ -560,6 +577,9 @@ public final class RunFolder implements AutoCloseable {
       ObjectNode node = survivors.addObject();
       node.put("id", i.id());
       node.put("parent", i.parent());
+      if (i.modules() != null) {
+        node.put("mate", i.mate());
+      }
       node.put("born", i.born());
       // As text, because JSON has no word for "not a number".
       node.put("fitness", Double.toString(i.fitness()));
@@ -597,6 +617,7 @@ public final class RunFolder implements AutoCloseable {
           new Individual(
               node.path("id").asLong(),
               node.path("parent").asLong(),
+              node.path("mate").asLong(-1),
               node.path("born").asInt(),
               body.genome(),
               body.modules(),

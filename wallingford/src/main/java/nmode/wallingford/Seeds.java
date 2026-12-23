@@ -10,6 +10,7 @@ final class Seeds {
   static final int MUTATION = 1;
   static final int SELECTION = 2;
   static final int TRIAL = 3;
+  static final int MATE = 4;
 
   private Seeds() {}
 

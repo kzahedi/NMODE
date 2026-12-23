@@ -48,6 +48,11 @@ public final class PlanEditor {
       return evolve;
     }
 
+    /** Whether parents may exchange it. */
+    public boolean swap() {
+      return swap;
+    }
+
     /** The network that the evolution begins with, or null for an empty one. */
     public Genome start() {
       return start;
@@ -102,6 +107,8 @@ public final class PlanEditor {
     private final Place other;
     private int there = 1;
     private int back = 1;
+    private final List<Double> weightsThere = new ArrayList<>();
+    private final List<Double> weightsBack = new ArrayList<>();
 
     private Link(Place one, Place other) {
       this.one = one;
@@ -122,6 +129,25 @@ public final class PlanEditor {
 
     public int back() {
       return back;
+    }
+
+    private void set(int newThere, int newBack, List<Double> weights) {
+      there = newThere;
+      back = newBack;
+      weightsThere.addAll(weights.isEmpty() ? List.of() : weights.subList(0, there));
+      weightsBack.addAll(weights.isEmpty() ? List.of() : weights.subList(there, there + back));
+    }
+
+    /** Signals that are new have the weight 0, so they change nothing at first. */
+    private List<Double> weights() {
+      var all = new ArrayList<Double>();
+      for (int k = 0; k < there; k++) {
+        all.add(k < weightsThere.size() ? weightsThere.get(k) : 0);
+      }
+      for (int k = 0; k < back; k++) {
+        all.add(k < weightsBack.size() ? weightsBack.get(k) : 0);
+      }
+      return all.stream().allMatch(w -> w == 0) ? List.of() : all;
     }
   }
 
@@ -175,8 +201,7 @@ public final class PlanEditor {
     }
     for (ModulePlan.Connection c : plan.connections()) {
       var link = new Link(editor.places.get(c.one()), editor.places.get(c.other()));
-      link.there = c.there();
-      link.back = c.back();
+      link.set(c.there(), c.back(), c.weights());
       editor.links.add(link);
     }
     editor.intoThePicture();
@@ -262,6 +287,12 @@ public final class PlanEditor {
     limbs.keySet().forEach(l -> rows.add(rowOf(l)));
     List<Integer> order = rows.stream().distinct().sorted().toList();
     var designs = new HashMap<String, Place>();
+    if (!limbs.isEmpty()) {
+      // Also for different designs, so that evolution can make one out of two.
+      Place model = limbs.values().iterator().next();
+      limbs.values().stream().filter(p -> p.sensors.size() == model.sensors.size()).forEach(p -> sortLike(p.sensors, model.sensors));
+      limbs.values().stream().filter(p -> p.motors.size() == model.motors.size()).forEach(p -> sortLike(p.motors, model.motors));
+    }
     for (Place p : limbs.values()) {
       List<String> words = words(p.name);
       String noun = limbs.size() > 2 ? "leg" : "side";
@@ -338,6 +369,15 @@ public final class PlanEditor {
     return Collections.unmodifiableList(links);
   }
 
+  /** What evolution may do with the plan. */
+  public ModulePlan.Freedom freedom() {
+    return freedom;
+  }
+
+  public void setFreedom(ModulePlan.Freedom value) {
+    freedom = value;
+  }
+
   /** All designs that have a place, in the order of the places. */
   public List<Design> designs() {
     return places.stream().map(p -> p.design).distinct().toList();
@@ -370,7 +410,8 @@ public final class PlanEditor {
                         p.motors.stream().map(motors::indexOf).toList(), p.mirrored, p.x, p.y))
             .toList(),
         links.stream()
-            .map(l -> new ModulePlan.Connection(places.indexOf(l.one), places.indexOf(l.other), l.there, l.back))
+            .map(l -> new ModulePlan.Connection(
+                places.indexOf(l.one), places.indexOf(l.other), l.there, l.back, l.weights()))
             .toList(),
         freedom);
   }
@@ -419,6 +460,10 @@ public final class PlanEditor {
 
   public void setEvolve(Design design, boolean on) {
     design.evolve = on;
+  }
+
+  public void setSwap(Design design, boolean on) {
+    design.swap = on;
   }
 
   /** @throws IllegalArgumentException if it does not fit the sensors, motors and signals of the design */
@@ -595,20 +640,46 @@ public final class PlanEditor {
         });
   }
 
+  /**
+   * Another place of the same design may need a neuron that has no signal here. If it gets one, or loses it, the neuron
+   * stays the same.
+   *
+   * @return the old meanings, where those that became spare or were spare have their new name
+   */
+  private static List<String> renamed(List<String> then, List<String> now) {
+    var names = new ArrayList<>(then);
+    for (String kind : List.of("in ", "out ")) {
+      for (String name : now) {
+        if (names.contains(name) || !name.startsWith(kind) && !name.startsWith("spare " + kind)) {
+          continue;
+        }
+        String wanted = name.startsWith("spare") ? kind : "spare " + kind;
+        for (int i = 0; i < names.size(); i++) {
+          if (names.get(i).startsWith(wanted) && !now.contains(names.get(i))) {
+            names.set(i, name);
+            break;
+          }
+        }
+      }
+    }
+    return names;
+  }
+
   private static Genome follow(Genome old, List<String> then, List<String> now, ModulePlan.Shape shape) {
     if (then.equals(now)) {
       return old;
     }
     int[] where = new int[old.neurons().size()];
     var neurons = new ArrayList<NeuronGene>();
+    List<String> before = renamed(then, now);
     for (int i = 0; i < now.size(); i++) {
-      int from = then.indexOf(now.get(i));
+      int from = before.indexOf(now.get(i));
       neurons.add(
           from >= 0 ? old.neurons().get(from) : NeuronGene.of(i < shape.sensors() ? NeuronType.INPUT : NeuronType.OUTPUT));
     }
     for (int i = 0; i < where.length; i++) {
       if (i < then.size()) {
-        where[i] = now.indexOf(then.get(i));
+        where[i] = now.indexOf(before.get(i));
       } else {
         where[i] = neurons.size();
         neurons.add(old.neurons().get(i));

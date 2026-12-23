@@ -10,7 +10,9 @@ import nmode.donnington.Values;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -61,7 +63,7 @@ public final class Evolution implements AutoCloseable {
     Environment environment = config.task().create(config.taskSettings());
     idle.add(environment);
     Body first = config.network().first(environment.spec(), settings);
-    Individual individual = Individual.child(0, -1, 0, first).withOffspring(settings.whole("populationSize"));
+    Individual individual = Individual.child(0, -1, -1, 0, first).withOffspring(settings.whole("populationSize"));
     return new State(0, 1, List.of(individual));
   }
 
@@ -87,7 +89,8 @@ public final class Evolution implements AutoCloseable {
     for (Individual parent : state.survivors()) {
       for (int i = 0; i < parent.offspring(); i++) {
         // Still with the genome of the parent; the worker changes it.
-        everyone.add(Individual.child(id++, parent.id(), number, parent.body()));
+        everyone.add(Individual.child(id, parent.id(), mate(parent, id, settings), number, parent.body()));
+        id++;
       }
     }
     evaluate(everyone, number, settings);
@@ -111,9 +114,36 @@ public final class Evolution implements AutoCloseable {
     return new Generation(number, everyone);
   }
 
+  /** The id of a second parent, or -1. Whoever has more offspring is also chosen more often. */
+  private long mate(Individual parent, long child, Values settings) {
+    double crossover = settings.number("crossover");
+    if (config.network().modules() == null || crossover == 0) {
+      return -1;
+    }
+    var random = Seeds.random(config.seed(), Seeds.MATE, child);
+    if (random.nextDouble() >= crossover) {
+      return -1;
+    }
+    int others = -parent.offspring();
+    for (Individual i : state.survivors()) {
+      others += i.offspring();
+    }
+    int chosen = others == 0 ? 0 : random.nextInt(others);
+    for (Individual i : state.survivors()) {
+      if (i.id() != parent.id()) {
+        chosen -= i.offspring();
+        if (chosen < 0) {
+          return i.id();
+        }
+      }
+    }
+    return -1;
+  }
+
   private void evaluate(List<Individual> everyone, int number, Values settings) throws InterruptedException {
-    var mutation = new Mutation(settings);
-    parallel(number, everyone.size(), i -> everyone.set(i, born(everyone.get(i), number, mutation)));
+    var parents = new HashMap<Long, Body>();
+    state.survivors().forEach(i -> parents.put(i.id(), i.body()));
+    parallel(number, everyone.size(), i -> everyone.set(i, born(everyone.get(i), number, settings, parents)));
 
     int trials = settings.whole("trials");
     int first = settings.on("screening") ? 1 : trials;
@@ -214,21 +244,30 @@ public final class Evolution implements AutoCloseable {
     }
   }
 
-  private Individual born(Individual individual, int number, Mutation mutation) {
+  private Individual born(Individual individual, int number, Values settings, Map<Long, Body> parents) {
     if (individual.born() != number) {
       return individual;
     }
-    Body body = child(config, mutation, individual.body(), individual.id());
-    return Individual.child(individual.id(), individual.parent(), number, body);
+    Body body = child(config, settings, individual.body(), parents.get(individual.mate()), individual.id());
+    return Individual.child(individual.id(), individual.parent(), individual.mate(), number, body);
   }
 
-  /** The offspring with this id. Always the same, so it can be made again if only the parent was saved. */
-  static Body child(RunConfig config, Mutation mutation, Body parent, long id) {
+  /**
+   * The offspring with this id. Always the same, so it can be made again if only the parents were saved.
+   *
+   * @param settings of the generation in which it was born
+   * @param mate the second parent or null
+   */
+  static Body child(RunConfig config, Values settings, Body parent, Body mate, long id) {
+    var mutation = new Mutation(settings);
     var random = Seeds.random(config.seed(), Seeds.MUTATION, id);
     Mirror mirror = config.network().mirror();
     ModulePlan plan = config.network().modules();
     if (plan != null) {
-      return Body.of(plan, parent.modules().mutate(plan, mutation, random));
+      return Body.of(
+          plan,
+          new ModuleChanges(plan, mutation, settings, random)
+              .child(parent.modules(), mate == null ? null : mate.modules(), id));
     }
     Genome genome = parent.genome();
     return new Body(

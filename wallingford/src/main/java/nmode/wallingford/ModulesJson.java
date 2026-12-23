@@ -46,6 +46,9 @@ final class ModulesJson {
           .put("to", plan.places().get(c.other()).name())
           .put("there", c.there())
           .put("back", c.back());
+      if (!c.weights().isEmpty()) {
+        c.weights().forEach(((ObjectNode) connections.get(connections.size() - 1)).putArray("weights")::add);
+      }
     }
     Freedom f = plan.freedom();
     root.putObject("evolution")
@@ -81,11 +84,11 @@ final class ModulesJson {
     List<String> placeNames = places.stream().map(Place::name).toList();
     var connections = new ArrayList<Connection>();
     for (JsonNode c : root.path("connections")) {
-      onlyKnown(c, "from", "to", "there", "back");
+      onlyKnown(c, "from", "to", "there", "back", "weights");
       connections.add(
           new Connection(
               number(placeNames, text(c, "from"), "place"), number(placeNames, text(c, "to"), "place"),
-              c.path("there").asInt(1), c.path("back").asInt(1)));
+              c.path("there").asInt(1), c.path("back").asInt(1), weights(c.path("weights"))));
     }
     JsonNode e = root.path("evolution");
     onlyKnown(e, "split", "merge", "connections", "modules");
@@ -102,25 +105,44 @@ final class ModulesJson {
     ArrayNode parts = root.putArray("parts");
     for (Modules.Part part : modules.parts()) {
       ObjectNode node = parts.addObject();
-      node.put("id", part.id()).put("design", part.design());
+      node.put("id", part.id()).put("design", part.design()).put("step", part.step());
       node.set("network", NetworkJson.toNode(part.network()));
     }
     modules.uses().forEach(root.putArray("uses")::add);
-    modules.links().forEach(root.putArray("links")::add);
+    ArrayNode connections = root.putArray("connections");
+    for (Connection c : modules.connections()) {
+      ObjectNode node = connections.addObject();
+      node.put("one", c.one()).put("other", c.other()).put("there", c.there()).put("back", c.back());
+      c.weights().forEach(node.putArray("weights")::add);
+    }
     return root;
   }
 
   static Modules modules(JsonNode root) {
+    if (!root.has("connections")) {
+      throw new IllegalArgumentException("modules: this run is from a trial version of 23 December 2026");
+    }
     var parts = new ArrayList<Modules.Part>();
     for (JsonNode part : root.path("parts")) {
       Genome network = NetworkJson.fromNode(part.path("network"));
-      parts.add(new Modules.Part(part.path("id").asLong(), part.path("design").asInt(), network));
+      parts.add(new Modules.Part(part.path("id").asLong(), part.path("design").asInt(), part.path("step").asDouble(), network));
     }
     var uses = new ArrayList<Integer>();
     root.path("uses").forEach(u -> uses.add(u.asInt()));
-    var links = new ArrayList<Double>();
-    root.path("links").forEach(l -> links.add(l.asDouble()));
-    return new Modules(parts, uses, links);
+    var connections = new ArrayList<Connection>();
+    for (JsonNode c : root.path("connections")) {
+      connections.add(
+          new Connection(
+              c.path("one").asInt(), c.path("other").asInt(), c.path("there").asInt(), c.path("back").asInt(),
+              weights(c.path("weights"))));
+    }
+    return new Modules(parts, uses, connections);
+  }
+
+  private static List<Double> weights(JsonNode array) {
+    var weights = new ArrayList<Double>();
+    array.forEach(w -> weights.add(w.asDouble()));
+    return weights;
   }
 
   private static void onlyKnown(JsonNode node, String... names) {

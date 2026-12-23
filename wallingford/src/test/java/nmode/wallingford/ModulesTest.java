@@ -1,5 +1,6 @@
 package nmode.wallingford;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import nmode.cholsey.Genome;
@@ -23,6 +25,7 @@ import nmode.cholsey.SynapseGene;
 import nmode.cholsey.Transfer;
 import nmode.donnington.Channel;
 import nmode.donnington.Spec;
+import nmode.donnington.Values;
 import nmode.reading.NmodeXml;
 import nmode.wallingford.ModulePlan.Connection;
 import nmode.wallingford.ModulePlan.Design;
@@ -59,14 +62,19 @@ class ModulesTest {
 
   private static final ModulePlan PLAN = plan(Freedom.STANDARD, true);
 
-  private static final Mutation LIVELY =
-      new Mutation(EvolutionSettings.of(Map.of("connectivity", "0.5", "newSynapse", "0.3", "newNeuron", "0.2")));
+  private static ModuleChanges changes(ModulePlan plan, Map<String, String> more, RandomGenerator random) {
+    var settings = new HashMap<>(Map.of("connectivity", "0.5", "newSynapse", "0.3", "newNeuron", "0.2"));
+    settings.putAll(more);
+    Values values = EvolutionSettings.of(settings);
+    return new ModuleChanges(plan, new Mutation(values), values, random);
+  }
 
   private static Modules grown(ModulePlan plan, long seed) {
     var random = new SplittableRandom(seed);
     Modules modules = NetworkPlan.STANDARD.withModules(plan).first(ROBOT, EvolutionSettings.standard()).modules();
+    var changes = changes(plan, Map.of(), random);
     for (int i = 0; i < 25; i++) {
-      modules = modules.mutate(plan, LIVELY, random);
+      modules = changes.mutate(modules);
     }
     return modules;
   }
@@ -89,10 +97,10 @@ class ModulesTest {
       Genome genome =
           new Modules(
                   modules.parts().stream()
-                      .map(p -> p.design() == 0 ? p : new Modules.Part(p.id(), p.design(),
+                      .map(p -> p.design() == 0 ? p : new Modules.Part(p.id(), p.design(), 1,
                           p.network().with(p.network().neurons(), List.of())))
                       .toList(),
-                  modules.uses(), List.of(0.0, 0.0, 0.0))
+                  modules.uses(), PLAN.connections())
               .whole(PLAN);
       var network = new Network(genome);
       var random = new SplittableRandom(seed);
@@ -199,8 +207,7 @@ class ModulesTest {
   void filesKeepEverything() throws IOException {
     Modules modules = grown(PLAN, 5);
     assertEquals(modules, ModulesJson.modules(ModulesJson.toNode(modules)));
-    ModulePlan plan =
-        PLAN.withStarts(modules.parts().stream().map(Modules.Part::network).toList());
+    ModulePlan plan = modules.now(PLAN);
     assertEquals(List.of(), plan.problems());
     assertEquals(plan, ModuleFiles.plan(ModuleFiles.text(plan)));
     assertEquals(
@@ -213,7 +220,7 @@ class ModulesTest {
 
   private static Spec spec() {
     var task = new Follow();
-    return task.create(new nmode.donnington.Values(task.parameters(), Map.of())).spec();
+    return task.create(new Values(task.parameters(), Map.of())).spec();
   }
 
   /** The follow task has one sensor and one motor. */
@@ -226,7 +233,7 @@ class ModulesTest {
             List.of(new Place("all", 0, List.of(0), List.of(0), false, 0, 0)), List.of(), Freedom.STANDARD);
     var task = new Follow();
     return new RunConfig(
-        3, task, new nmode.donnington.Values(task.parameters(), Map.of()),
+        3, task, new Values(task.parameters(), Map.of()),
         NetworkPlan.STANDARD.withModules(plan),
         EvolutionSettings.of(Map.of("populationSize", "12", "newNeuron", "0.2", "connectivity", "0.5")));
   }
@@ -263,7 +270,188 @@ class ModulesTest {
         assertEquals(genome, saved.modules(e.id()).whole(plan));
         assertEquals(e.synapses(), genome.synapses().size());
       }
+      assertTrue(saved.individuals().stream().anyMatch(e -> e.mate() > 0));
+      // Its best network can be the beginning of another run.
+      ModulePlan best = saved.bestModules();
+      assertEquals(List.of(), best.problems());
+      Genome first = NetworkPlan.STANDARD.withModules(best).first(spec(), EvolutionSettings.standard()).genome();
+      assertTrue(saved.individuals().stream().filter(e -> e.generation() == 6).anyMatch(e -> {
+        try {
+          return saved.genome(e.id()).equals(first);
+        } catch (IOException x) {
+          throw new java.io.UncheckedIOException(x);
+        }
+      }));
     }
+  }
+
+  // ---- Changes of the plan
+
+  /** Two pairs of legs with one design, and a coupling. */
+  private static ModulePlan legs(Freedom freedom) {
+    var sensors = new ArrayList<String>();
+    var motors = new ArrayList<String>();
+    for (String leg : List.of("front left", "front right", "rear left", "rear right")) {
+      sensors.add(leg + " angle");
+      sensors.add(leg + " foot");
+      motors.add(leg + " hip");
+    }
+    PlanEditor editor = PlanEditor.propose(sensors, motors, PlanEditor.Proposal.ONE);
+    // One leg needs more signals than the others.
+    editor.connect(editor.places().get(0), editor.places().get(2));
+    editor.setFreedom(freedom);
+    return editor.plan();
+  }
+
+  private static final ModulePlan LEGS = legs(Freedom.STANDARD);
+  private static final Spec FOUR_LEGS =
+      new Spec(channels(LEGS.sensors().toArray(String[]::new)), channels(LEGS.motors().toArray(String[]::new)));
+
+  private static Modules walker(long seed) {
+    var changes = changes(LEGS, Map.of(), new SplittableRandom(seed));
+    Modules modules = NetworkPlan.STANDARD.withModules(LEGS).first(FOUR_LEGS, EvolutionSettings.standard()).modules();
+    for (int i = 0; i < 12; i++) {
+      modules = changes.mutate(modules);
+    }
+    return modules;
+  }
+
+  private static double[] movements(Genome genome) {
+    var network = new Network(genome);
+    var random = new SplittableRandom(1);
+    double[] all = new double[4 * 60];
+    double[] out = new double[4];
+    for (int step = 0; step < 60; step++) {
+      network.step(random.doubles(8, -1, 1).toArray(), out);
+      System.arraycopy(out, 0, all, 4 * step, 4);
+    }
+    return all;
+  }
+
+  private static void sound(Modules modules) {
+    assertEquals(List.of(), modules.now(LEGS).problems());
+    for (int i = 0; i < modules.parts().size(); i++) {
+      assertTrue(modules.uses().contains(i), "every design has a place");
+    }
+    assertEquals(modules, ModulesJson.modules(ModulesJson.toNode(modules)));
+  }
+
+  @Test
+  void aSplitDesignMovesAsBefore() {
+    for (int seed = 0; seed < 40; seed++) {
+      Modules before = walker(seed);
+      Modules after = changes(LEGS, Map.of(), new SplittableRandom(seed)).split(before, 77);
+      sound(after);
+      assertEquals(3, after.parts().size());
+      assertEquals(77, after.parts().getLast().id());
+      assertArrayEquals(movements(before.whole(LEGS)), movements(after.whole(LEGS)), 1e-9);
+      // Legs next to each other stay together: never the front left one with the rear right one alone.
+      assertTrue(
+          !(after.uses().get(0).equals(after.uses().get(3)) && after.uses().get(1).equals(after.uses().get(2))));
+      Modules again = changes(LEGS, Map.of(), new SplittableRandom(seed)).split(after, 78);
+      sound(again);
+      assertArrayEquals(movements(before.whole(LEGS)), movements(again.whole(LEGS)), 1e-9);
+    }
+  }
+
+  @Test
+  void aNewConnectionChangesNothingAtFirst() {
+    for (int seed = 0; seed < 40; seed++) {
+      Modules before = walker(seed);
+      var changes = changes(LEGS, Map.of("weightProbability", "1"), new SplittableRandom(seed));
+      Modules split = seed % 2 == 0 ? before : changes.split(before, 77);
+      Modules after = changes.connect(changes.connect(split));
+      sound(after);
+      assertEquals(LEGS.connections().size() + 2, after.connections().size());
+      assertArrayEquals(movements(before.whole(LEGS)), movements(after.whole(LEGS)), 1e-9);
+      Modules later = changes.mutate(after);
+      assertTrue(later.connections().getLast().weights().stream().anyMatch(w -> w != 0));
+      Modules back = changes.disconnect(changes.disconnect(changes.disconnect(after)));
+      sound(back);
+      assertEquals(LEGS.connections().size(), back.connections().size());
+    }
+  }
+
+  @Test
+  void twoDesignsBecomeOne() {
+    var changes = changes(LEGS, Map.of(), new SplittableRandom(2));
+    Modules one = walker(3);
+    assertEquals(one, changes.merge(one));
+    int merged = 0;
+    for (int seed = 0; seed < 40; seed++) {
+      Modules two = changes.mutate(changes.split(one, 77));
+      Modules after = changes.merge(two);
+      sound(after);
+      merged += after.parts().size() == 2 ? 1 : 0;
+    }
+    // Only if both need equally many signals.
+    assertTrue(merged > 0, "merged " + merged);
+  }
+
+  @Test
+  void parentsMixOrExchangeTheirDesigns() {
+    var gentle = changes(LEGS, Map.of("newSynapse", "0", "lostSynapse", "0", "newNeuron", "0", "lostNeuron", "0"), new SplittableRandom(5));
+    Modules parent = walker(1);
+    Modules sister = gentle.mutate(parent);
+    Modules between = gentle.mix(parent, sister);
+    sound(between);
+    for (int p = 0; p < 2; p++) {
+      for (int s = 0; s < parent.parts().get(p).network().synapses().size(); s++) {
+        double a = parent.parts().get(p).network().synapses().get(s).strength();
+        double b = sister.parts().get(p).network().synapses().get(s).strength();
+        double c = between.parts().get(p).network().synapses().get(s).strength();
+        assertTrue(c >= Math.min(a, b) - 1e-12 && c <= Math.max(a, b) + 1e-12);
+      }
+    }
+    Modules stranger = walker(2);
+    assertEquals(parent, gentle.mix(parent, stranger));
+    Modules child = gentle.exchange(parent, stranger);
+    sound(child);
+    int fromTheOther = 0;
+    for (int p = 0; p < 2; p++) {
+      Genome network = child.parts().get(p).network();
+      boolean own = network.equals(parent.parts().get(p).network());
+      assertTrue(own || network.equals(stranger.parts().get(p).network()));
+      fromTheOther += own ? 0 : 1;
+    }
+    assertEquals(1, fromTheOther);
+  }
+
+  @Test
+  void whatIsSwitchedOffDoesNotHappen() {
+    ModulePlan plan = legs(new Freedom(false, false, false, false));
+    var changes =
+        changes(
+            plan, Map.of("splitDesign", "1", "mergeDesigns", "1", "changeConnections", "1", "stepChange", "0"),
+            new SplittableRandom(1));
+    Modules modules = NetworkPlan.STANDARD.withModules(plan).first(FOUR_LEGS, EvolutionSettings.standard()).modules();
+    for (int i = 1; i < 20; i++) {
+      modules = changes.child(modules, null, i);
+    }
+    assertEquals(2, modules.parts().size());
+    assertEquals(plan.connections().size(), modules.connections().size());
+    assertTrue(modules.parts().stream().allMatch(p -> p.step() == 1));
+  }
+
+  /** Everything at once, many times. */
+  @Test
+  void staysSoundOverManyGenerations() {
+    var random = new SplittableRandom(9);
+    var changes =
+        changes(LEGS, Map.of("splitDesign", "0.4", "mergeDesigns", "0.2", "changeConnections", "0.5"), random);
+    var all = new ArrayList<Modules>();
+    all.add(NetworkPlan.STANDARD.withModules(LEGS).first(FOUR_LEGS, EvolutionSettings.standard()).modules());
+    var sizes = new java.util.TreeSet<Integer>();
+    for (int id = 1; id < 600; id++) {
+      Modules parent = all.get(random.nextInt(Math.max(0, all.size() - 20), all.size()));
+      Modules mate = random.nextInt(3) == 0 ? all.get(random.nextInt(all.size())) : null;
+      Modules child = changes.child(parent, mate, id);
+      sound(child);
+      child.whole(LEGS);
+      sizes.add(child.parts().size());
+      all.add(child);
+    }
+    assertTrue(sizes.size() >= 3, sizes.toString());
   }
 
   // ---- The first NMODE
@@ -405,7 +593,7 @@ class ModulesTest {
     Modules modules =
         new NetworkPlan(Transfer.TANH, nmode.cholsey.SynapseMode.CONVENTIONAL, null, null)
             .withModules(plan).first(TWO_LEGS, EvolutionSettings.standard()).modules();
-    Modules child = modules.mutate(plan, LIVELY, new SplittableRandom(1));
+    Modules child = changes(plan, Map.of(), new SplittableRandom(1)).mutate(modules);
     assertNotEquals(modules, child);
     assertEquals(
         IntStream.range(0, 2).boxed().toList(), child.parts().stream().map(p -> (int) p.id()).toList());
