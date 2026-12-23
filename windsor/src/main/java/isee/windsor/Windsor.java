@@ -240,19 +240,18 @@ public final class Windsor extends Application {
     best.visibleProperty().bind(session.follow.not());
     Runnable show =
         () -> {
-          Session.Pick pick = session.pick.get();
-          Genome genome = session.picked.get();
-          Ui.show(card, pick != null && genome != null);
-          if (pick != null && genome != null) {
+          Session.Picked picked = session.picked.get();
+          Ui.show(card, picked != null);
+          if (picked != null) {
+            Genome genome = picked.genome();
             picture.show(genome, new String[0]);
-            name.setText("Individual " + pick.entry().id());
+            name.setText("Individual " + picked.pick().entry().id());
             facts.setText(
-                "Born in generation " + pick.entry().born() + "\n" + Words.count(genome.neurons().size(), "neuron")
+                "Born in generation " + picked.pick().entry().born() + "\n" + Words.count(genome.neurons().size(), "neuron")
                     + ", " + Words.count(genome.synapses().size(), "synapse"));
           }
         };
     session.picked.addListener((o, a, b) -> show.run());
-    session.pick.addListener((o, a, b) -> show.run());
     show.run();
     return card;
   }

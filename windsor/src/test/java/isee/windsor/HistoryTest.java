@@ -72,7 +72,8 @@ class HistoryTest {
     history.add(List.of(new Entry(1, 0, -1, 0, 4, 4, 1, 0, 0), first));
     history.add(List.of(new Entry(2, 1, 0, 1, 6, 6, 1, 0, 0), new Entry(2, 2, 1, 2, 3, 3, 0, 0, 0)));
     history.add(List.of(new Entry(3, 1, 0, 1, 7, 7, 1, 0, 0), new Entry(3, 3, 1, 3, 8, 8, 0, 0, 0)));
-    List<History.Point> way = history.ancestors(first);
+    assertEquals(List.of(first), history.ancestors(first).stream().map(History.Point::entry).toList());
+    List<History.Point> way = history.ancestors(history.slices().getLast().everyone().getFirst());
     assertEquals(List.of(7.0, 6.0, 5.0), way.stream().map(p -> p.entry().fitness()).toList());
     way = history.ancestors(history.slices().getLast().everyone().get(1));
     assertEquals(List.of(3L, 1L, 1L), way.stream().map(p -> p.entry().id()).toList());

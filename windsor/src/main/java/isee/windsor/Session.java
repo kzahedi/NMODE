@@ -55,6 +55,8 @@ final class Session implements AutoCloseable {
   /** The selected individual, as it was in one generation. */
   record Pick(RunItem item, Entry entry) {}
 
+  record Picked(Pick pick, Genome genome) {}
+
   private record Fit(Task task, Values settings) {}
 
   private static final int REMEMBERED = 50;
@@ -68,8 +70,8 @@ final class Session implements AutoCloseable {
   /** Whether Evolve shows the form for a new experiment. */
   final BooleanProperty setup = new SimpleBooleanProperty(true);
   final ObjectProperty<Pick> pick = new SimpleObjectProperty<>();
-  /** The network of the selected individual. It comes a little later, because it may have to be read. */
-  final ObjectProperty<Genome> picked = new SimpleObjectProperty<>();
+  /** The same with its network. It comes a little later, because the network may have to be read. */
+  final ObjectProperty<Picked> picked = new SimpleObjectProperty<>();
   /** Whether the best individual of the latest generation is always the selected one. */
   final BooleanProperty follow = new SimpleBooleanProperty(true);
   /** The network in Run, or null. */
@@ -273,7 +275,7 @@ final class Session implements AutoCloseable {
         () -> next.item().run.genome(next.entry().id()),
         genome -> {
           if (next == pick.get()) {
-            picked.set(genome);
+            picked.set(new Picked(next, genome));
             showPick();
           }
         },
@@ -283,7 +285,8 @@ final class Session implements AutoCloseable {
   /** Puts the selected individual into Run, as soon as both are there. */
   private void showPick() {
     Pick now = pick.get();
-    if (pinned || mode.get() != Mode.RUN || now == null || now == shown || picked.get() == null) {
+    Picked there = picked.get();
+    if (pinned || mode.get() != Mode.RUN || now == null || now == shown || there == null || there.pick() != now) {
       return;
     }
     if (shown != null && shown.item() == now.item() && same(shown.entry(), now.entry())) {
@@ -297,7 +300,7 @@ final class Session implements AutoCloseable {
             "Individual " + entry.id(),
             "Evolved in " + now.item().name + ", fitness " + Words.number(entry.fitness(), 2) + " in generation "
                 + entry.generation(),
-            picked.get(),
+            there.genome(),
             config.task(),
             config.taskSettings(),
             config.evolutionAt(entry.generation()).on("randomActivity"),

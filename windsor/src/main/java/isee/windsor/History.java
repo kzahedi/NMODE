@@ -236,21 +236,12 @@ final class History {
    */
   synchronized List<Point> ancestors(Entry of) {
     var way = new ArrayList<Point>();
-    Entry start = of;
-    int next = slices.size() - 1;
-    for (; next >= 0 && slices.get(next).generation() >= of.generation(); next--) {
-      Entry later = find(slices.get(next), of.id());
-      if (later != null) {
-        start = later;
-        break;
-      }
-    }
-    way.add(new Point(start, true));
+    way.add(new Point(of, true));
     long id = of.id();
     long before = id;
     for (int i = slices.size() - 1; i >= 0; i--) {
       Slice slice = slices.get(i);
-      if (slice.generation() >= start.generation()) {
+      if (slice.generation() >= of.generation()) {
         continue;
       }
       while (id >= 0 && id < born.length && born[(int) id] > slice.generation()) {
