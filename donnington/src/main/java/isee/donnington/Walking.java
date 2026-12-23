@@ -19,8 +19,8 @@ final class Walking {
   private static final double ROUGH = 0.3;
   /** Of the body, up and down in m/s: with this the calmness is one half. */
   private static final double BOBBING = 0.3;
-  /** Of the body, standard deviation of its tilt in degrees: with this the calmness is one half. */
-  private static final double ROCKING = 4;
+  /** Of the body, standard deviation of its tilt in degrees: with this only half of the way counts. */
+  private static final double ROCKING = 8;
   /** Enough feet should carry the robot for this share of the time. */
   private static final double SUPPORT = 0.8;
   /** Alternation, see {@link #alternation}: what counts as none, and as perfect. */
@@ -176,7 +176,7 @@ final class Walking {
 
   /**
    * From 0 to 1. The parts that make a gait are multiplied, because none of them can replace another one: all feet are
-   * used, enough of them carry the robot, neighbours alternate, and they do not bounce.
+   * used, enough of them carry the robot, neighbours alternate, they do not bounce, and the body does not rock.
    */
   private double natural() {
     double natural = 1;
@@ -214,8 +214,7 @@ final class Walking {
       for (double squares : tiltSquares) {
         variance += squares / samples;
       }
-      calm += 1 / (1 + Math.sqrt(variance) / ROCKING);
-      parts++;
+      natural *= 1 / (1 + Math.sqrt(variance) / ROCKING);
     }
     return parts == 0 ? natural : natural * calm / parts;
   }

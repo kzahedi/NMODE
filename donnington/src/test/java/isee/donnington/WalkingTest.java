@@ -145,6 +145,6 @@ class WalkingTest {
   void rockingBodyCountsLessButNotASteadyTilt() {
     var settings = new Walking.Settings(0, -1, 0, new int[0], new int[0], false, -1, new int[] {1}, 0, 0, 0, 1, 0);
     assertEquals(4, walk(settings, i -> new double[] {4.0 * i / STEPS, 7}), 1e-9);
-    assertEquals(2, walk(settings, i -> new double[] {4.0 * i / STEPS, 7 + (i % 2 == 0 ? 4 : -4)}), 1e-6);
+    assertEquals(2, walk(settings, i -> new double[] {4.0 * i / STEPS, 7 + (i % 2 == 0 ? 8 : -8)}), 1e-6);
   }
 }
