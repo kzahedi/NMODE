@@ -1,0 +1,157 @@
+package isee.newbury;
+
+import isee.cholsey.SynapseMode;
+import isee.cholsey.Transfer;
+import isee.donnington.Task;
+import isee.donnington.Tasks;
+import isee.donnington.Values;
+import isee.wallingford.Evolution;
+import isee.wallingford.EvolutionSettings;
+import isee.wallingford.Generation;
+import isee.wallingford.Individual;
+import isee.wallingford.NetworkPlan;
+import isee.wallingford.RunConfig;
+import isee.wallingford.RunFolder;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Starts an evolution or goes on with one. */
+final class Runs {
+  private static final int GENERATIONS = 200;
+
+  private final PrintStream out;
+
+  Runs(PrintStream out) {
+    this.out = out;
+  }
+
+  void run(List<String> args) throws IOException, InterruptedException {
+    var arguments =
+        new Arguments(
+            args,
+            List.of(
+                "task", "config", "generations", "target", "set", "seed", "threads", "start", "transfer", "synapses",
+                "rule"));
+    Path folder = Path.of(arguments.next("the folder for the run"));
+    arguments.end();
+    RunConfig config = config(arguments);
+    try (var evolution = new Evolution(config, threads(arguments))) {
+      RunFolder run = RunFolder.create(folder, config, Tasks::named);
+      go(run, evolution, arguments.whole("generations", GENERATIONS), arguments);
+    }
+  }
+
+  void resume(List<String> args) throws IOException, InterruptedException {
+    var arguments = new Arguments(args, List.of("generations", "target", "threads"));
+    RunFolder run = RunFolder.open(Path.of(arguments.next("the folder of the run")), Tasks::named);
+    arguments.end();
+    try (Evolution evolution = run.resume(threads(arguments))) {
+      int now = evolution.state().generation();
+      out.println("Goes on after generation " + now);
+      go(run, evolution, arguments.whole("generations", now + GENERATIONS), arguments);
+    }
+  }
+
+  private static int threads(Arguments arguments) {
+    long threads = arguments.whole("threads", Runtime.getRuntime().availableProcessors());
+    if (threads < 1 || threads > 10_000) {
+      throw new UsageException("--threads must be at least 1");
+    }
+    return (int) threads;
+  }
+
+  private static RunConfig config(Arguments arguments) throws IOException {
+    String file = arguments.text("config", null);
+    String taskName = arguments.text("task", null);
+    if ((file == null) == (taskName == null)) {
+      throw new UsageException("Give either --task or --config");
+    }
+    Task task;
+    long seed = 1;
+    Map<String, String> taskSettings = new HashMap<>();
+    Map<String, String> evolution = new HashMap<>();
+    NetworkPlan network = NetworkPlan.STANDARD;
+    if (file != null) {
+      RunConfig given = RunFolder.readConfig(Files.readString(Path.of(file)), file, Tasks::named);
+      task = given.task();
+      seed = given.seed();
+      taskSettings.putAll(given.taskSettings().asMap());
+      evolution.putAll(given.evolution().asMap());
+      network = given.network();
+    } else {
+      task = Tasks.named(taskName);
+    }
+    Settings.Split changed = Settings.split(arguments.settings(), task);
+    taskSettings.putAll(changed.task());
+    evolution.putAll(changed.evolution());
+    return new RunConfig(
+        arguments.whole("seed", seed),
+        task,
+        new Values(task.parameters(), taskSettings),
+        network(arguments, network),
+        EvolutionSettings.of(evolution));
+  }
+
+  private static NetworkPlan network(Arguments arguments, NetworkPlan given) throws IOException {
+    String start = arguments.text("start", null);
+    if (start != null) {
+      return NetworkPlan.from(Convert.read(Path.of(start)));
+    }
+    String transfer = arguments.text("transfer", null);
+    String synapses = arguments.text("synapses", null);
+    String rule = arguments.text("rule", null);
+    if (transfer == null && synapses == null && rule == null) {
+      return given;
+    }
+    return new NetworkPlan(
+        transfer == null ? given.transfer() : Transfer.valueOf(oneOf("transfer", transfer, "tanh", "sigmoid")),
+        synapses == null
+            ? given.synapseMode()
+            : SynapseMode.valueOf(oneOf("synapses", synapses, "conventional", "dynamic")),
+        rule == null ? given.learningRule() : rule,
+        null);
+  }
+
+  private static String oneOf(String option, String value, String... allowed) {
+    if (!List.of(allowed).contains(value)) {
+      throw new UsageException("--%s must be one of %s".formatted(option, String.join(", ", allowed)));
+    }
+    return value.toUpperCase(Locale.ROOT);
+  }
+
+  private void go(RunFolder run, Evolution evolution, long last, Arguments arguments)
+      throws IOException, InterruptedException {
+    double target = arguments.number("target", Double.POSITIVE_INFINITY);
+    out.println("generation  evaluated  best fitness  mean fitness  hidden  synapses");
+    long next = evolution.state().generation() + 1;
+    while (evolution.state().generation() < last) {
+      Generation generation = evolution.next();
+      run.append(generation, evolution);
+      Individual best = generation.fittest();
+      boolean reached = best.fitness() >= target;
+      // Fewer lines the longer it runs.
+      if (generation.number() >= next || reached || generation.number() == last) {
+        out.printf(
+            Locale.ROOT,
+            "%10d %10d %13.3f %13.3f %7d %9d%n",
+            generation.number(),
+            generation.individuals().size(),
+            best.fitness(),
+            generation.mean(Individual::fitness),
+            best.hidden(),
+            best.genome().synapses().size());
+        next = generation.number() + Math.max(1, generation.number() / 10);
+      }
+      if (reached) {
+        out.printf(Locale.ROOT, "Reached %s in generation %d%n", target, generation.number());
+        return;
+      }
+    }
+  }
+}
