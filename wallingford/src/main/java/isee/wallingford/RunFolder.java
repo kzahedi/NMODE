@@ -1,0 +1,465 @@
+package isee.wallingford;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import isee.cholsey.Genome;
+import isee.cholsey.SynapseMode;
+import isee.cholsey.Transfer;
+import isee.donnington.Task;
+import isee.donnington.Values;
+import isee.reading.FileFormatException;
+import isee.reading.NetworkJson;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * A run on disk:
+ *
+ * <ul>
+ *   <li>{@code config.json}: the {@link RunConfig}
+ *   <li>{@code generations.csv}: one line per generation
+ *   <li>{@code individuals.csv}: one line for everyone in every generation, for the lineage plot
+ *   <li>{@code networks.jsonl}: the network of everyone who had offspring or stayed, one per line
+ *   <li>{@code best.json}: the network with the highest fitness of the latest generation
+ *   <li>{@code checkpoint.json}: where to go on
+ * </ul>
+ *
+ * <p>There are no times or machine names in the files, so equal runs give equal files.
+ */
+public final class RunFolder {
+  static final String GENERATIONS =
+      "generation,evaluated,bestFitness,meanFitness,deviation,bestAfterCosts,bestId,bestHidden,bestSynapses,"
+          + "meanHidden,meanSynapses";
+  static final String INDIVIDUALS = "generation,id,parent,born,fitness,afterCosts,offspring,hidden,synapses";
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  /** One line of {@code individuals.csv}. */
+  public record Entry(
+      int generation,
+      long id,
+      long parent,
+      int born,
+      double fitness,
+      double afterCosts,
+      int offspring,
+      int hidden,
+      int synapses) {
+    static Entry of(int generation, Individual i) {
+      return new Entry(
+          generation,
+          i.id(),
+          i.parent(),
+          i.born(),
+          i.fitness(),
+          i.afterCosts(),
+          i.offspring(),
+          i.hidden(),
+          i.genome().synapses().size());
+    }
+  }
+
+  private final Path folder;
+  private final Function<String, Task> tasks;
+
+  private RunFolder(Path folder, Function<String, Task> tasks) {
+    this.folder = folder;
+    this.tasks = tasks;
+  }
+
+  /** Makes a new folder. It must not hold a run already. */
+  public static RunFolder create(Path folder, RunConfig config, Function<String, Task> tasks) throws IOException {
+    if (Files.exists(folder.resolve("config.json"))) {
+      throw new IOException(folder + " already holds a run");
+    }
+    Files.createDirectories(folder);
+    var run = new RunFolder(folder, tasks);
+    Files.writeString(folder.resolve("generations.csv"), GENERATIONS + "\n");
+    Files.writeString(folder.resolve("individuals.csv"), INDIVIDUALS + "\n");
+    Files.writeString(folder.resolve("networks.jsonl"), "");
+    run.writeConfig(config);
+    return run;
+  }
+
+  /** @param tasks finds a task by its name, usually {@code Tasks::named} */
+  public static RunFolder open(Path folder, Function<String, Task> tasks) throws IOException {
+    if (!Files.exists(folder.resolve("config.json"))) {
+      throw new IOException(folder + " holds no run: config.json is missing");
+    }
+    return new RunFolder(folder, tasks);
+  }
+
+  public Path path() {
+    return folder;
+  }
+
+  /** Adds a generation. The checkpoint comes last, so after a crash the run goes on from the generation before. */
+  public void append(Generation generation, Evolution evolution) throws IOException {
+    int number = generation.number();
+    append("generations.csv", List.of(line(generation)));
+    append(
+        "individuals.csv",
+        generation.individuals().stream().map(i -> line(Entry.of(number, i))).toList());
+    var networks = new ArrayList<String>();
+    for (Individual i : evolution.state().survivors()) {
+      if (i.born() == number) {
+        networks.add(network(i.id(), i.genome()));
+      }
+    }
+    append("networks.jsonl", networks);
+    NetworkJson.write(generation.fittest().genome(), folder.resolve("best.json"));
+    writeConfig(evolution.config());
+    writeCheckpoint(evolution.state());
+  }
+
+  private void append(String file, List<String> lines) throws IOException {
+    try (BufferedWriter out = Files.newBufferedWriter(folder.resolve(file), StandardOpenOption.APPEND)) {
+      for (String line : lines) {
+        out.write(line);
+        out.write('\n');
+      }
+    }
+  }
+
+  private static String line(Generation g) {
+    Individual best = g.fittest();
+    return join(
+        g.number(),
+        g.individuals().size(),
+        best.fitness(),
+        g.mean(Individual::fitness),
+        g.deviation(),
+        g.individuals().getFirst().afterCosts(),
+        best.id(),
+        best.hidden(),
+        best.genome().synapses().size(),
+        g.mean(Individual::hidden),
+        g.mean(i -> i.genome().synapses().size()));
+  }
+
+  private static String line(Entry e) {
+    return join(
+        e.generation(), e.id(), e.parent(), e.born(), e.fitness(), e.afterCosts(), e.offspring(), e.hidden(),
+        e.synapses());
+  }
+
+  private static String join(Object... values) {
+    var line = new StringBuilder();
+    for (Object value : values) {
+      line.append(line.isEmpty() ? "" : ",").append(value);
+    }
+    return line.toString();
+  }
+
+  private static String network(long id, Genome genome) throws JsonProcessingException {
+    ObjectNode node = JSON.createObjectNode();
+    node.put("id", id);
+    node.set("network", NetworkJson.toNode(genome));
+    return JSON.writeValueAsString(node);
+  }
+
+  /** Everyone in every generation, for example to draw the lineage plot of an old run. */
+  public List<Entry> individuals() throws IOException {
+    var all = new ArrayList<Entry>();
+    try (var lines = Files.lines(folder.resolve("individuals.csv"))) {
+      lines
+          .skip(1)
+          .map(line -> line.split(","))
+          .forEach(
+              v ->
+                  all.add(
+                      new Entry(
+                          Integer.parseInt(v[0]),
+                          Long.parseLong(v[1]),
+                          Long.parseLong(v[2]),
+                          Integer.parseInt(v[3]),
+                          Double.parseDouble(v[4]),
+                          Double.parseDouble(v[5]),
+                          Integer.parseInt(v[6]),
+                          Integer.parseInt(v[7]),
+                          Integer.parseInt(v[8]))));
+    }
+    return all;
+  }
+
+  /**
+   * The network of anyone in the run. Those without offspring are not in the files; they are made again from their
+   * parent, with the same random numbers as in the run.
+   */
+  public Genome genome(long id) throws IOException {
+    if (id == 0) {
+      return first();
+    }
+    long parent = -1;
+    int born = 0;
+    for (Entry e : individuals()) {
+      if (e.id() == id) {
+        parent = e.parent();
+        born = e.born();
+        break;
+      }
+    }
+    if (parent < 0) {
+      throw new IllegalArgumentException("There is no individual " + id + " in " + folder);
+    }
+    Map<Long, Genome> saved = networks(List.of(id, parent));
+    if (saved.containsKey(id)) {
+      return saved.get(id);
+    }
+    Genome from = parent == 0 ? first() : saved.get(parent);
+    if (from == null) {
+      throw new IOException("networks.jsonl in " + folder + " lacks individual " + parent);
+    }
+    RunConfig config = config();
+    return Evolution.child(config, new Mutation(config.evolutionAt(born)), from, id);
+  }
+
+  private Genome first() throws IOException {
+    RunConfig config = config();
+    try (var environment = config.task().create(config.taskSettings())) {
+      return config.network().first(environment.spec(), config.evolutionAt(1));
+    }
+  }
+
+  private Map<Long, Genome> networks(List<Long> ids) throws IOException {
+    var found = new HashMap<Long, Genome>();
+    try (var lines = Files.lines(folder.resolve("networks.jsonl"))) {
+      for (var i = lines.iterator(); i.hasNext() && found.size() < ids.size(); ) {
+        String line = i.next();
+        // Reading only the wanted lines makes this fast enough for clicking through a large run.
+        for (long id : ids) {
+          if (line.startsWith("{\"id\":" + id + ",")) {
+            found.put(id, NetworkJson.fromNode(JSON.readTree(line).get("network")));
+          }
+        }
+      }
+    }
+    return found;
+  }
+
+  public RunConfig config() throws IOException {
+    Path file = folder.resolve("config.json");
+    return readConfig(Files.readString(file), file.toString(), tasks);
+  }
+
+  private void writeConfig(RunConfig config) throws IOException {
+    replace("config.json", configText(config));
+  }
+
+  /** The configuration as JSON, for a file that a person can edit and start from. */
+  public static String configText(RunConfig config) {
+    ObjectNode root = JSON.createObjectNode();
+    root.put("format", "isee-run");
+    root.put("version", 1);
+    root.put("seed", config.seed());
+    ObjectNode task = root.putObject("task");
+    task.put("name", config.task().name());
+    task.set("settings", settings(config.taskSettings()));
+    ObjectNode network = root.putObject("network");
+    if (config.network().start() == null) {
+      network.put("transfer", config.network().transfer().name().toLowerCase(Locale.ROOT));
+      network.put("synapseMode", config.network().synapseMode().name().toLowerCase(Locale.ROOT));
+      network.put("learningRule", config.network().learningRule());
+    } else {
+      network.set("start", NetworkJson.toNode(config.network().start()));
+    }
+    root.set("evolution", settings(config.evolution()));
+    ArrayNode changes = root.putArray("changes");
+    for (RunConfig.Change change : config.changes()) {
+      ObjectNode node = changes.addObject();
+      node.put("fromGeneration", change.fromGeneration());
+      node.set("evolution", settings(change.evolution()));
+    }
+    try {
+      return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n";
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * Reads a configuration. Only the task is needed; everything else has a standard value.
+   *
+   * @param where for messages, usually the name of the file
+   */
+  public static RunConfig readConfig(String text, String where, Function<String, Task> tasks) throws IOException {
+    try {
+      JsonNode root = JSON.readTree(text);
+      if (!root.path("format").asText().equals("isee-run")) {
+        throw new IllegalArgumentException("\"format\" is not \"isee-run\"");
+      }
+      if (root.path("version").asInt() != 1) {
+        throw new IllegalArgumentException("version " + root.path("version") + " is unknown to this program");
+      }
+      onlyKnown(root, List.of("format", "version", "seed", "task", "network", "evolution", "changes"));
+      JsonNode taskNode = root.path("task");
+      if (!taskNode.path("name").isTextual()) {
+        throw new IllegalArgumentException("task.name is missing");
+      }
+      Task task = tasks.apply(taskNode.path("name").asText());
+      var changes = new ArrayList<RunConfig.Change>();
+      for (JsonNode change : root.path("changes")) {
+        changes.add(
+            new RunConfig.Change(
+                change.path("fromGeneration").asInt(), EvolutionSettings.of(map(change.path("evolution")))));
+      }
+      return new RunConfig(
+          root.path("seed").asLong(1),
+          task,
+          new Values(task.parameters(), map(taskNode.path("settings"))),
+          plan(root.path("network")),
+          EvolutionSettings.of(map(root.path("evolution"))),
+          changes);
+    } catch (JsonProcessingException e) {
+      throw new IOException(
+          "%s, line %d: %s".formatted(where, e.getLocation() == null ? 0 : e.getLocation().getLineNr(),
+              e.getOriginalMessage()), e);
+    } catch (IllegalArgumentException | FileFormatException e) {
+      throw new IOException(where + ": " + e.getMessage(), e);
+    }
+  }
+
+  private static NetworkPlan plan(JsonNode node) throws IOException {
+    onlyKnown(node, List.of("transfer", "synapseMode", "learningRule", "start"));
+    if (node.hasNonNull("start")) {
+      return NetworkPlan.from(NetworkJson.fromNode(node.get("start")));
+    }
+    return new NetworkPlan(
+        Transfer.valueOf(node.path("transfer").asText("tanh").toUpperCase(Locale.ROOT)),
+        SynapseMode.valueOf(node.path("synapseMode").asText("conventional").toUpperCase(Locale.ROOT)),
+        node.hasNonNull("learningRule") ? node.get("learningRule").asText() : null,
+        null);
+  }
+
+  private static void onlyKnown(JsonNode node, List<String> names) {
+    for (var i = node.fieldNames(); i.hasNext(); ) {
+      String name = i.next();
+      if (!names.contains(name)) {
+        throw new IllegalArgumentException("unknown entry \"%s\", known are %s".formatted(name, names));
+      }
+    }
+  }
+
+  private static ObjectNode settings(Values values) {
+    ObjectNode node = JSON.createObjectNode();
+    for (var parameter : values.parameters()) {
+      String name = parameter.name();
+      switch (parameter.kind()) {
+        case NUMBER -> node.put(name, values.number(name));
+        case WHOLE -> node.put(name, values.whole(name));
+        case SWITCH -> node.put(name, values.on(name));
+        case TEXT, FILE -> node.put(name, values.text(name));
+      }
+    }
+    return node;
+  }
+
+  private static Map<String, String> map(JsonNode node) {
+    var map = new LinkedHashMap<String, String>();
+    for (var entry : node.properties()) {
+      map.put(entry.getKey(), entry.getValue().asText());
+    }
+    return map;
+  }
+
+  private void writeCheckpoint(Evolution.State state) throws IOException {
+    ObjectNode root = JSON.createObjectNode();
+    root.put("format", "isee-checkpoint");
+    root.put("version", 1);
+    root.put("generation", state.generation());
+    root.put("nextId", state.nextId());
+    ArrayNode survivors = root.putArray("survivors");
+    for (Individual i : state.survivors()) {
+      ObjectNode node = survivors.addObject();
+      node.put("id", i.id());
+      node.put("parent", i.parent());
+      node.put("born", i.born());
+      // As text, because JSON has no word for "not a number".
+      node.put("fitness", Double.toString(i.fitness()));
+      node.put("afterCosts", Double.toString(i.afterCosts()));
+      node.put("offspring", i.offspring());
+      node.set("network", NetworkJson.toNode(i.genome()));
+    }
+    replace("checkpoint.json", JSON.writeValueAsString(root) + "\n");
+  }
+
+  /** Goes on where the run stopped. Lines of generations after the checkpoint are removed first. */
+  public Evolution resume(int threads) throws IOException {
+    Path file = folder.resolve("checkpoint.json");
+    if (!Files.exists(file)) {
+      cut("generations.csv", 0);
+      cut("individuals.csv", 0);
+      Files.writeString(folder.resolve("networks.jsonl"), "");
+      return new Evolution(config(), threads);
+    }
+    JsonNode root = JSON.readTree(Files.readString(file));
+    var survivors = new ArrayList<Individual>();
+    for (JsonNode node : root.path("survivors")) {
+      survivors.add(
+          new Individual(
+              node.path("id").asLong(),
+              node.path("parent").asLong(),
+              node.path("born").asInt(),
+              NetworkJson.fromNode(node.path("network")),
+              Double.parseDouble(node.path("fitness").asText()),
+              Double.parseDouble(node.path("afterCosts").asText()),
+              node.path("offspring").asInt()));
+    }
+    var state = new Evolution.State(root.path("generation").asInt(), root.path("nextId").asLong(), survivors);
+    cut("generations.csv", state.generation());
+    cut("individuals.csv", state.generation());
+    cutNetworks(state.nextId());
+    return new Evolution(config(), state, threads);
+  }
+
+  private void cut(String file, int lastGeneration) throws IOException {
+    var kept = new ArrayList<String>();
+    for (String line : Files.readAllLines(folder.resolve(file))) {
+      String first = line.substring(0, Math.max(0, line.indexOf(',')));
+      if (kept.isEmpty() || !first.isEmpty() && Integer.parseInt(first) <= lastGeneration) {
+        kept.add(line);
+      }
+    }
+    replace(file, String.join("\n", kept) + "\n");
+  }
+
+  private void cutNetworks(long nextId) throws IOException {
+    var kept = new StringBuilder();
+    for (String line : Files.readAllLines(folder.resolve("networks.jsonl"))) {
+      int comma = line.indexOf(',');
+      // A crash can leave half a line at the end.
+      if (line.endsWith("}") && Long.parseLong(line.substring("{\"id\":".length(), comma)) < nextId) {
+        kept.append(line).append('\n');
+      }
+    }
+    replace("networks.jsonl", kept.toString());
+  }
+
+  /** Writes beside the file and then swaps, so that a crash leaves the old or the new one, never half of it. */
+  private void replace(String name, String text) throws IOException {
+    Path temporary = folder.resolve(name + ".new");
+    Files.writeString(temporary, text, StandardCharsets.UTF_8);
+    Path target = folder.resolve(name);
+    try {
+      Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    } catch (AtomicMoveNotSupportedException e) {
+      Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+  }
+}

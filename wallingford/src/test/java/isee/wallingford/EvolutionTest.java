@@ -1,0 +1,148 @@
+package isee.wallingford;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import isee.cholsey.Genome;
+import isee.cholsey.NeuronGene;
+import isee.cholsey.NeuronType;
+import isee.cholsey.SynapseMode;
+import isee.cholsey.Transfer;
+import isee.donnington.Values;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class EvolutionTest {
+  private static final Map<String, String> SMALL_COSTS =
+      Map.of("neuronCost", "0.1", "synapseCost", "0.1", "lostSynapse", "0.2");
+
+  private static RunConfig config(Follow task, long seed, NetworkPlan network, Map<String, String> settings) {
+    return new RunConfig(
+        seed, task, new Values(task.parameters(), Map.of()), network, EvolutionSettings.of(settings));
+  }
+
+  private static List<Generation> run(RunConfig config, int threads, int generations) throws InterruptedException {
+    try (var evolution = new Evolution(config, threads)) {
+      return run(evolution, generations);
+    }
+  }
+
+  private static List<Generation> run(Evolution evolution, int generations) throws InterruptedException {
+    var all = new ArrayList<Generation>();
+    for (int i = 0; i < generations; i++) {
+      all.add(evolution.next());
+    }
+    return all;
+  }
+
+  @ParameterizedTest
+  @EnumSource(SynapseMode.class)
+  void resultDoesNotDependOnTheNumberOfThreads(SynapseMode mode) throws InterruptedException {
+    RunConfig config = config(new Follow(), 5, new NetworkPlan(Transfer.TANH, mode, null, null), SMALL_COSTS);
+    List<Generation> one = run(config, 1, 15);
+    assertEquals(one, run(config, 7, 15));
+    assertNotEquals(one, run(config(new Follow(), 6, NetworkPlan.STANDARD, SMALL_COSTS), 1, 15));
+  }
+
+  @Test
+  void learnsTheTask() throws InterruptedException {
+    for (Transfer transfer : Transfer.values()) {
+      var plan = new NetworkPlan(transfer, SynapseMode.CONVENTIONAL, null, null);
+      List<Generation> all = run(config(new Follow(), 1, plan, SMALL_COSTS), 4, 60);
+      assertTrue(all.getFirst().mean(Individual::fitness) < 85);
+      assertTrue(all.getLast().fittest().fitness() > 93, transfer + ": " + all.getLast().fittest().fitness());
+    }
+  }
+
+  @Test
+  void goesOnFromASavedStateAsIfNothingHappened() throws InterruptedException {
+    RunConfig config = config(new Follow(), 5, NetworkPlan.STANDARD, SMALL_COSTS);
+    List<Generation> whole = run(config, 2, 12);
+    try (var first = new Evolution(config, 2)) {
+      run(first, 5);
+      try (var second = new Evolution(config, first.state(), 3)) {
+        assertEquals(whole.subList(5, 12), run(second, 7));
+      }
+    }
+  }
+
+  @Test
+  void changedSettingsCountFromTheNextGenerationAndCanBeRepeated() throws InterruptedException {
+    RunConfig config = config(new Follow(), 5, NetworkPlan.STANDARD, SMALL_COSTS);
+    try (var evolution = new Evolution(config, 2)) {
+      List<Generation> all = new ArrayList<>(run(evolution, 3));
+      evolution.change(config.evolution().with("populationSize", "200"));
+      all.addAll(run(evolution, 3));
+      assertTrue(all.get(2).individuals().size() < 120);
+      assertTrue(all.get(5).individuals().size() > 180);
+      assertEquals(all, run(evolution.config(), 5, 6));
+    }
+  }
+
+  @Test
+  void everyoneHasAKnownParent() throws InterruptedException {
+    List<Generation> all = run(config(new Follow(), 5, NetworkPlan.STANDARD, Map.of()), 4, 10);
+    var known = new java.util.HashMap<Long, Integer>();
+    known.put(0L, 0);
+    for (Generation g : all) {
+      var now = new java.util.HashMap<Long, Integer>();
+      for (Individual i : g.individuals()) {
+        now.put(i.id(), i.offspring());
+        if (i.born() == g.number()) {
+          assertTrue(known.containsKey(i.parent()));
+        } else {
+          assertTrue(known.containsKey(i.id()));
+        }
+      }
+      known = now;
+    }
+  }
+
+  @Test
+  void crashedSimulatorIsReplacedOnce() throws InterruptedException {
+    var stable = new Follow();
+    List<Generation> expected = run(config(stable, 5, NetworkPlan.STANDARD, SMALL_COSTS), 1, 5);
+    var crashing = new Follow();
+    crashing.failEvery = 777;
+    assertEquals(expected, run(config(crashing, 5, NetworkPlan.STANDARD, SMALL_COSTS), 1, 5));
+    assertTrue(crashing.created.get() > 2);
+    assertEquals(crashing.created.get(), crashing.closed.get());
+
+    var broken = new Follow();
+    broken.failEvery = 1;
+    var e =
+        assertThrows(
+            IllegalStateException.class, () -> run(config(broken, 5, NetworkPlan.STANDARD, SMALL_COSTS), 3, 1));
+    assertTrue(e.getMessage().contains("simulator crashed"));
+    assertEquals(broken.created.get(), broken.closed.get());
+  }
+
+  @Test
+  void startNetworkMustFitTheTask() {
+    Genome two =
+        Genome.of(
+            Transfer.TANH,
+            List.of(
+                NeuronGene.of(NeuronType.INPUT), NeuronGene.of(NeuronType.INPUT), NeuronGene.of(NeuronType.OUTPUT)),
+            List.of());
+    RunConfig config = config(new Follow(), 1, NetworkPlan.from(two), Map.of());
+    var e = assertThrows(IllegalArgumentException.class, () -> new Evolution(config, 1));
+    assertTrue(e.getMessage().contains("2 inputs"));
+  }
+
+  @Test
+  void neverDiesOut() throws InterruptedException {
+    var settings = Map.of("populationSize", "1", "keepBest", "0");
+    for (int seed = 0; seed < 20; seed++) {
+      for (Generation g : run(config(new Follow(), seed, NetworkPlan.STANDARD, settings), 1, 20)) {
+        assertTrue(!g.individuals().isEmpty());
+      }
+    }
+  }
+}

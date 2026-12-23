@@ -1,0 +1,161 @@
+package isee.wallingford;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import isee.cholsey.SynapseMode;
+import isee.cholsey.Transfer;
+import isee.donnington.Values;
+import isee.reading.NetworkJson;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class RunFolderTest {
+  private static final List<String> FILES =
+      List.of(
+          "config.json", "generations.csv", "individuals.csv", "networks.jsonl", "best.json", "checkpoint.json");
+
+  @TempDir Path temp;
+
+  private static RunConfig config() {
+    var task = new Follow();
+    return new RunConfig(
+        7,
+        task,
+        new Values(task.parameters(), Map.of("steps", "10")),
+        new NetworkPlan(Transfer.SIGMOID, SynapseMode.CONVENTIONAL, null, null),
+        EvolutionSettings.of(Map.of("populationSize", "20", "lostSynapse", "0.2", "synapseCost", "0.1")));
+  }
+
+  private static void run(RunFolder folder, Evolution evolution, int generations) throws Exception {
+    for (int i = 0; i < generations; i++) {
+      folder.append(evolution.next(), evolution);
+    }
+  }
+
+  private RunFolder complete(String name, int threads, int generations) throws Exception {
+    RunFolder folder = RunFolder.create(temp.resolve(name), config(), n -> new Follow());
+    try (var evolution = new Evolution(config(), threads)) {
+      run(folder, evolution, generations);
+    }
+    return folder;
+  }
+
+  private static void assertSameFiles(Path expected, Path actual) throws IOException {
+    for (String file : FILES) {
+      assertArrayEquals(
+          Files.readAllBytes(expected.resolve(file)), Files.readAllBytes(actual.resolve(file)), file);
+    }
+  }
+
+  @Test
+  void equalRunsGiveEqualFilesOnAnyNumberOfThreads() throws Exception {
+    assertSameFiles(complete("one", 1, 12).path(), complete("many", 6, 12).path());
+  }
+
+  @Test
+  void resumedRunGivesTheSameFiles() throws Exception {
+    Path whole = complete("whole", 2, 12).path();
+    Path part = complete("part", 2, 5).path();
+    // As if the program had crashed in the middle of generation 6.
+    Files.writeString(part.resolve("generations.csv"), "6,20,1.0", java.nio.file.StandardOpenOption.APPEND);
+    Files.writeString(part.resolve("individuals.csv"), "6,1,0,1,1.0,1.0,0,0,0\n6,", java.nio.file.StandardOpenOption.APPEND);
+    Files.writeString(part.resolve("networks.jsonl"), "{\"id\":99999,\"net", java.nio.file.StandardOpenOption.APPEND);
+    RunFolder folder = RunFolder.open(part, n -> new Follow());
+    try (var evolution = folder.resume(3)) {
+      assertEquals(5, evolution.state().generation());
+      run(folder, evolution, 7);
+    }
+    assertSameFiles(whole, part);
+  }
+
+  @Test
+  void runWithoutCheckpointStartsAgain() throws Exception {
+    Path whole = complete("whole", 2, 3).path();
+    RunFolder folder = RunFolder.create(temp.resolve("empty"), config(), n -> new Follow());
+    try (var evolution = folder.resume(1)) {
+      run(folder, evolution, 3);
+    }
+    assertSameFiles(whole, folder.path());
+  }
+
+  @Test
+  void anyIndividualCanBeFoundAgain() throws Exception {
+    RunFolder folder = RunFolder.create(temp.resolve("run"), config(), n -> new Follow());
+    var all = new HashSet<Individual>();
+    try (var evolution = new Evolution(config(), 4)) {
+      for (int i = 0; i < 8; i++) {
+        if (i == 4) {
+          evolution.change(config().evolution().with("newNeuron", "0.9"));
+        }
+        Generation g = evolution.next();
+        folder.append(g, evolution);
+        all.addAll(g.individuals());
+      }
+    }
+    assertTrue(all.stream().anyMatch(i -> i.offspring() == 0) && all.size() > 100);
+    for (Individual i : all) {
+      assertEquals(i.genome(), folder.genome(i.id()), "individual " + i.id());
+    }
+    assertEquals(
+        NetworkJson.read(folder.path().resolve("best.json")).neurons().size(),
+        folder.config().network().first(new Follow().create(config().taskSettings()).spec(), config().evolution())
+            .neurons().size() + bestHidden(folder));
+    assertThrows(IllegalArgumentException.class, () -> folder.genome(1_000_000));
+  }
+
+  private static int bestHidden(RunFolder folder) throws IOException {
+    String[] last = Files.readAllLines(folder.path().resolve("generations.csv")).getLast().split(",");
+    return Integer.parseInt(last[7]);
+  }
+
+  @Test
+  void configurationSurvivesTheFile() throws Exception {
+    RunConfig config = config().changed(4, EvolutionSettings.of(Map.of("dale", "true", "weightStep", "0.125")));
+    RunConfig read = RunFolder.readConfig(RunFolder.configText(config), "test", n -> new Follow());
+    assertEquals(config.evolution(), read.evolution());
+    assertEquals(config.changes(), read.changes());
+    assertEquals(config.taskSettings(), read.taskSettings());
+    assertEquals(config.network(), read.network());
+    assertEquals(config.seed(), read.seed());
+  }
+
+  @Test
+  void shortConfigurationIsEnough() throws Exception {
+    RunConfig config =
+        RunFolder.readConfig(
+            "{\"format\":\"isee-run\",\"version\":1,\"task\":{\"name\":\"follow\"}}", "test", n -> new Follow());
+    assertEquals(EvolutionSettings.standard(), config.evolution());
+    assertEquals(NetworkPlan.STANDARD, config.network());
+  }
+
+  @Test
+  void mistakesInTheConfigurationAreNamed() {
+    assertMessage("\"evolution\":{\"wieghtStep\":1}", "wieghtStep");
+    assertMessage("\"evolution\":{\"weightStep\":-1}", "weightStep must be from 0 to 100");
+    assertMessage("\"evolution\":{\"populationSize\":2.5}", "whole number");
+    assertMessage("\"sede\":1", "sede");
+    assertMessage("\"network\":{\"learningRule\":\"Hebb\"}", "Hebb");
+    assertMessage("\"seed\":", "line 1");
+  }
+
+  private static void assertMessage(String entry, String expected) {
+    String text = "{\"format\":\"isee-run\",\"version\":1,\"task\":{\"name\":\"follow\"}," + entry + "}";
+    var e = assertThrows(IOException.class, () -> RunFolder.readConfig(text, "my.json", n -> new Follow()));
+    assertTrue(e.getMessage().contains(expected) && e.getMessage().startsWith("my.json"), e.getMessage());
+  }
+
+  @Test
+  void neverOverwritesARun() throws Exception {
+    complete("run", 1, 1);
+    assertThrows(IOException.class, () -> RunFolder.create(temp.resolve("run"), config(), n -> new Follow()));
+  }
+}

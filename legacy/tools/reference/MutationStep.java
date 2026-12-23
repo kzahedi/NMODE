@@ -24,9 +24,9 @@ import java.util.function.Consumer;
  */
 public final class MutationStep {
   static final int OFFSPRING = 5000;
-  private static final int PARENTS = 10;
-  private static final double WEIGHT = 2;
-  private static final List<String> COLUMNS =
+  static final int PARENTS = 10;
+  static final double WEIGHT = 2;
+  static final List<String> COLUMNS =
       List.of("neurons", "synapses", "unchangedWeights", "weightChange", "bias");
 
   private MutationStep() {}
@@ -81,7 +81,7 @@ public final class MutationStep {
         sum / Math.max(1, changes.length), bias);
   }
 
-  private static Net parent(Random random, int hidden) {
+  static Net parent(Random random, int hidden) {
     var net = new Net();
     net.setSynapseMode(SynapseMode.CONVENTIONAL);
     net.setTransferfunction(Transferfunction.TANH);
