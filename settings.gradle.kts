@@ -13,3 +13,4 @@ dependencyResolutionManagement {
 }
 
 include("legacy")
+include("mockup")

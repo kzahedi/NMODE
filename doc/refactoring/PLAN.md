@@ -232,7 +232,7 @@ Each phase ends with something that works. The next one starts after your OK.
 - *Done when* `./gradlew build` passes on a clean machine and the baseline above is reproduced.
 
 **Mock-up of the application** (between phases 0 and 1)
-- A clickable JavaFX window with made-up data and the modes Evolve, Run and Analyse. No engine behind it.
+- A clickable JavaFX window with the modes Evolve, Run and Analyse: `./gradlew :mockup:run`. Small stand-ins instead of the engine. The code is in `mockup/` and is replaced by `windsor` in phase 4.
 - *Done when* you have seen it and your feedback is in this plan.
 
 **Phase 1: network core and files**

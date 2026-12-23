@@ -8,7 +8,13 @@ The code is from 2002 to 2008 and is written in Java.
 
 ISEE is being refactored. The plan is in [doc/refactoring/PLAN.md](doc/refactoring/PLAN.md).
 
-We are in phase 0, the safety net. The original code is in `legacy/src`, unchanged. It builds with today's Java. Tests compare it with recorded data. New modules will be built beside it and checked against it. There is no new module yet.
+Phase 0, the safety net, is done. The original code is in `legacy/src`, unchanged. It builds with today's Java. Tests compare it with recorded data. New modules will be built beside it and checked against it. There is no new module yet, only a clickable draft of the new interface:
+
+```
+./gradlew :mockup:run
+```
+
+The draft uses small stand-ins for the evolution, the simulator and the analysis. Its numbers mean nothing.
 
 ## Build and test
 
@@ -46,7 +52,8 @@ This records the reference data again. It overwrites files in `reference/`. If t
 | `legacy/shims` | small stand-ins for libraries that are no longer available |
 | `legacy/tools` | programs that record the reference data |
 | `legacy/test` | tests of the original code against the reference data |
-| `reference` | recorded networks, pole physics and files |
+| `reference` | recorded networks, pole physics, evolution runs and files, with a description |
+| `mockup` | clickable draft of the new interface |
 | `doc/refactoring` | the plan |
 | `gradle` | Gradle wrapper and library versions |
 
