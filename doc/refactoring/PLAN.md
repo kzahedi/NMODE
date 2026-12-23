@@ -1,6 +1,6 @@
 # ISEE refactoring plan
 
-Status: main decisions made on 23 December 2026 (section 7). Phase 0 is done on the local branch `modernise`, except that GitHub Actions has not run yet: nothing is pushed.
+Status: phase 0 and the mock-up are done, phase 1 is in progress. Everything is on the local branch `modernise`. GitHub Actions has not run yet, because nothing is pushed.
 
 ## 1. Goal
 
@@ -234,6 +234,7 @@ Each phase ends with something that works. The next one starts after your OK.
 **Mock-up of the application** (between phases 0 and 1)
 - A clickable JavaFX window with the modes Evolve, Run and Analyse: `./gradlew :mockup:run`. Small stand-ins instead of the engine. The code is in `mockup/` and is replaced by `windsor` in phase 4.
 - *Done when* you have seen it and your feedback is in this plan.
+- Feedback (Keyan, 23 December 2026): looks really nice. The look and the three modes are the basis for `windsor`.
 
 **Phase 1: network core and files**
 - `cholsey` and `reading`: genome, network, learning rules, JSON, old XML reader.
