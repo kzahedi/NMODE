@@ -203,6 +203,10 @@ Each phase ends with something that works. The next one starts after your OK.
 - GitHub Actions for build and tests.
 - *Done when* `./gradlew build` passes on a clean machine and the baseline above is reproduced.
 
+**Mock-up of the application** (between phases 0 and 1)
+- A clickable JavaFX window with made-up data and the modes Evolve, Run and Analyse. No engine behind it.
+- *Done when* you have seen it and your feedback is in this plan.
+
 **Phase 1: network core and files**
 - `cholsey` and `reading`: genome, network, learning rules, JSON, old XML reader.
 - *Done when* new and old networks give the same outputs within 1e-12 over 10,000 steps for 1,000 random networks, except for bugs 2 and 3, which have their own tests.
@@ -219,7 +223,7 @@ Each phase ends with something that works. The next one starts after your OK.
 - *Done when* a controller evolved from the command line drives the vehicle and can be replayed.
 
 **Phase 4: the application**
-- Clickable mock-up first, for your feedback; then Evolve and Run. Analyse follows in phase 5.
+- Evolve and Run, based on the mock-up and your feedback. Analyse follows in phase 5.
 - Includes the pole balancer view: cart and segments animated, with the network running live.
 - *Done when* you can set up, run, pause, inspect and replay an experiment without the command line.
 
@@ -253,6 +257,8 @@ Order: engine first, as listed. Phases 3, 4 and 5 depend on 2 but not on each ot
 5. **Added:** segmented pole balancer with 1, 2 or 3 segments as the test program.
 6. **Names:** castle names for the modules; Donnington replaces Hinton.
 7. **One tool:** EvoSun and Hinton are merged. The window has the modes Evolve, Run and Analyse. `wallingford` and `donnington` stay separate modules underneath, so a network can run without the evolution code.
+8. **Language:** Java. Rust and Go were considered; the interface and the direct comparison with the old code decided it.
+9. **Mock-up early:** the clickable mock-up is built right after phase 0, before phase 1.
 
 Still open:
 - Real evolution files from the archive, for testing the old XML reader (needed in phase 1).
