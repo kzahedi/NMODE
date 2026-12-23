@@ -144,7 +144,8 @@ public final class Evolution implements AutoCloseable {
     }
   }
 
-  private Individual evaluate(Individual individual, int number, Values settings, Mutation mutation) {
+  private Individual evaluate(Individual individual, int number, Values settings, Mutation mutation)
+      throws InterruptedException {
     Individual now = individual;
     if (individual.born() == number) {
       now =
@@ -169,11 +170,14 @@ public final class Evolution implements AutoCloseable {
     return mutation.mutate(parent, Seeds.random(config.seed(), Seeds.MUTATION, id));
   }
 
-  private double fitness(Genome genome, long id, int number, Values settings) {
+  private double fitness(Genome genome, long id, int number, Values settings) throws InterruptedException {
     var network = new Network(genome, rule);
     int trials = settings.whole("trials");
     double sum = 0;
     for (int t = 0; t < trials; t++) {
+      if (Thread.interrupted()) {
+        throw new InterruptedException();
+      }
       sum += trial(network, trialSeed(config, number, id, t), settings.on("randomActivity"));
     }
     return sum / trials;
@@ -203,6 +207,9 @@ public final class Evolution implements AutoCloseable {
         fitness = new Trial(network, environment, seed, randomActivity).finish();
       }
       idle.add(environment);
+      if (workers.isShutdown()) {
+        closeIdle(); // Too late for close, which does not wait for the trials that are going on.
+      }
       return fitness;
     } catch (RuntimeException e) {
       environment.close();
@@ -213,6 +220,10 @@ public final class Evolution implements AutoCloseable {
   @Override
   public void close() {
     workers.shutdownNow();
+    closeIdle();
+  }
+
+  private void closeIdle() {
     for (Environment e = idle.poll(); e != null; e = idle.poll()) {
       e.close();
     }
