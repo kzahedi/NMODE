@@ -77,6 +77,8 @@ public final class EvolutionSettings {
         EVALUATION,
         List.of(
             whole("trials", "Each network starts this many times. The fitness is the average", 1, 10_000, 1),
+            number("worstWeight", "How much the worst start counts instead of the average", 0, 1, 0),
+            onOff("screening", "After the first start only the better half gets the other ones", false),
             onOff("sameStarts", "Everyone in a generation gets the same starts, so luck counts less", true),
             onOff("randomActivity", "Networks start with random activity instead of silence", true),
             onOff("legacy", "Keeps four mistakes of the original program, only for comparisons", false)));

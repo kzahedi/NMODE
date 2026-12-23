@@ -82,6 +82,27 @@ About YARS:
 - If YARS crashes or does not answer, the try is repeated once with a new YARS.
 - If ISEE itself is killed by force (`kill -9`), YARS may stay behind. A normal stop and Ctrl-C end it as well.
 
+### Robots that walk
+
+With `forward` set, the task `yars` rewards walking, in metres. All sensors are given by their names in YARS.
+
+| Setting | Meaning |
+|---|---|
+| `forward` | Position along the track. The way from the start is the basis of the fitness. |
+| `sideways` | `sensor: weight`, metres lost for each metre of drift. |
+| `feet`, `joints` | Contact sensors of the feet and angle sensors of the joints, separated by commas. |
+| `stride` | The full way counts only from this length of a step on. Trembling forward in tiny steps earns little. |
+| `naturalness` | From 0 to 1: how much the way depends on a natural walk. |
+| `patience` | Ends a trial after this many steps without progress. |
+| `penalty`, `tolerance`, `limits` | Points lost per step, from which value on, and when the trial ends. |
+| `reversalPenalty` | Points lost whenever a motor command changes its direction. |
+
+A walk is natural if every foot is on the ground for at least 30% and in the air for at least 20% of the time (the least used foot counts extra), at least half of the feet carry the robot, and the joints move smoothly. No pattern of steps is prescribed. All of this is multiplied with the way, so standing still earns nothing.
+
+Trials differ a lot by luck. `trials` with `worstWeight` lets the worst start count, and `screening` saves time: after the first start only the better half gets the others.
+
+`--mirror left/right` gives both sides of a robot the same controller. The names of sensors and motors must differ only in these words.
+
 ## The run folder
 
 | File | Contents |

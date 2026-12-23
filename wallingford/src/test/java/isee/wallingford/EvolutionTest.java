@@ -104,6 +104,49 @@ class EvolutionTest {
     }
   }
 
+  private static List<Individual> first(Map<String, String> more) throws InterruptedException {
+    var settings = new java.util.HashMap<>(SMALL_COSTS);
+    settings.putAll(more);
+    return run(config(new Follow(), 5, NetworkPlan.STANDARD, settings), 3, 1).getFirst().individuals();
+  }
+
+  private static Map<Long, Double> fitness(List<Individual> all) {
+    return all.stream().collect(java.util.stream.Collectors.toMap(Individual::id, Individual::fitness));
+  }
+
+  @Test
+  void worstStartCanCountInsteadOfTheAverage() throws InterruptedException {
+    Map<Long, Double> one = fitness(first(Map.of("trials", "1")));
+    Map<Long, Double> mean = fitness(first(Map.of("trials", "4")));
+    Map<Long, Double> worst = fitness(first(Map.of("trials", "4", "worstWeight", "1")));
+    Map<Long, Double> half = fitness(first(Map.of("trials", "4", "worstWeight", "0.5")));
+    assertNotEquals(mean, worst);
+    for (long id : mean.keySet()) {
+      assertTrue(worst.get(id) <= mean.get(id) && worst.get(id) <= one.get(id));
+      assertEquals((mean.get(id) + worst.get(id)) / 2, half.get(id), 1e-9);
+    }
+  }
+
+  @Test
+  void screeningTestsOnlyTheBetterHalfCompletely() throws InterruptedException {
+    Map<Long, Double> one = fitness(first(Map.of("trials", "1")));
+    Map<Long, Double> all = fitness(first(Map.of("trials", "4")));
+    Map<Long, Double> screened = fitness(first(Map.of("trials", "4", "screening", "true")));
+    List<Long> order = one.keySet().stream().sorted((a, b) -> Double.compare(one.get(b), one.get(a))).toList();
+    int half = (order.size() + 1) / 2;
+    double lowest = order.stream().limit(half).mapToDouble(all::get).min().orElseThrow();
+    for (int i = 0; i < order.size(); i++) {
+      long id = order.get(i);
+      if (one.get(id).equals(one.get(order.get(half - 1))) || one.get(id).equals(one.get(order.get(half)))) {
+        continue; // Equal ones at the border can be on either side.
+      }
+      assertEquals(i < half ? all.get(id) : Math.min(one.get(id), lowest), screened.get(id), 1e-9);
+    }
+    var settings = Map.of("trials", "3", "screening", "true", "worstWeight", "0.5");
+    RunConfig config = config(new Follow(), 5, NetworkPlan.STANDARD, settings);
+    assertEquals(run(config, 1, 8), run(config, 7, 8));
+  }
+
   @Test
   void crashedSimulatorIsReplacedOnce() throws InterruptedException {
     var stable = new Follow();

@@ -8,6 +8,7 @@ import isee.donnington.Environment;
 import isee.donnington.Trial;
 import isee.donnington.Values;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -16,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 /**
  * The evolution, one generation at a time: the survivors get offspring, the offspring are changed, everyone is
@@ -112,18 +114,90 @@ public final class Evolution implements AutoCloseable {
 
   private void evaluate(List<Individual> everyone, int number, Values settings) throws InterruptedException {
     var mutation = new Mutation(settings);
+    parallel(number, everyone.size(), i -> everyone.set(i, born(everyone.get(i), number, mutation)));
+
+    int trials = settings.whole("trials");
+    int first = settings.on("screening") ? 1 : trials;
+    var scores = new double[everyone.size()][trials];
+    parallel(
+        number, everyone.size() * first,
+        k -> scores[k / first][k % first] = trial(everyone.get(k / first), number, k % first, settings));
+    var fitness = new double[everyone.size()];
+    if (first == trials) {
+      Arrays.setAll(fitness, i -> together(scores[i], settings));
+    } else {
+      int more = trials - first;
+      int[] better =
+          IntStream.range(0, fitness.length)
+              .boxed()
+              .sorted(Comparator.comparingDouble((Integer i) -> valid(scores[i][0])).reversed())
+              .limit((fitness.length + 1) / 2)
+              .mapToInt(i -> i)
+              .toArray();
+      parallel(
+          number, better.length * more,
+          k -> {
+            int i = better[k / more];
+            int t = first + k % more;
+            scores[i][t] = trial(everyone.get(i), number, t, settings);
+          });
+      double lowest = Double.POSITIVE_INFINITY;
+      var tested = new boolean[fitness.length];
+      for (int i : better) {
+        tested[i] = true;
+        fitness[i] = together(scores[i], settings);
+        lowest = Math.min(lowest, valid(fitness[i]));
+      }
+      for (int i = 0; i < fitness.length; i++) {
+        if (!tested[i]) {
+          fitness[i] = Double.isNaN(scores[i][0]) ? Double.NaN : Math.min(scores[i][0], lowest);
+        }
+      }
+    }
+    for (int i = 0; i < fitness.length; i++) {
+      Individual now = everyone.get(i);
+      double costs =
+          settings.number("neuronCost") * now.hidden()
+              + settings.number("synapseCost") * now.genome().synapses().size();
+      everyone.set(i, now.evaluated(fitness[i], fitness[i] - costs));
+    }
+  }
+
+  /** For comparing: a trial without a valid result is the worst. */
+  private static double valid(double fitness) {
+    return Double.isNaN(fitness) ? Double.NEGATIVE_INFINITY : fitness;
+  }
+
+  /** The average of all trials, or something between it and the worst one. */
+  private static double together(double[] scores, Values settings) {
+    double sum = 0;
+    double worst = Double.POSITIVE_INFINITY;
+    for (double score : scores) {
+      sum += score;
+      worst = Math.min(worst, score);
+    }
+    double mean = sum / scores.length;
+    double weight = settings.number("worstWeight");
+    return weight == 0 ? mean : (1 - weight) * mean + weight * worst;
+  }
+
+  private interface Job {
+    void run(int number) throws InterruptedException;
+  }
+
+  /** Does the jobs 0 to {@code count - 1} on all threads. */
+  private void parallel(int generation, int count, Job job) throws InterruptedException {
     var next = new AtomicInteger();
-    var results = new Individual[everyone.size()];
     var running = new ArrayList<Future<?>>();
-    for (int t = 0; t < Math.min(threads, results.length); t++) {
+    for (int t = 0; t < Math.min(threads, count); t++) {
       running.add(
           workers.submit(
               () -> {
-                for (int i = next.getAndIncrement(); i < results.length; i = next.getAndIncrement()) {
+                for (int i = next.getAndIncrement(); i < count; i = next.getAndIncrement()) {
                   if (Thread.interrupted()) {
                     throw new InterruptedException();
                   }
-                  results[i] = evaluate(everyone.get(i), number, settings, mutation);
+                  job.run(i);
                 }
                 return null;
               }));
@@ -134,35 +208,19 @@ public final class Evolution implements AutoCloseable {
       }
     } catch (ExecutionException e) {
       throw new IllegalStateException(
-          "Generation %d could not be evaluated: %s".formatted(number, e.getCause().getMessage()), e.getCause());
+          "Generation %d could not be evaluated: %s".formatted(generation, e.getCause().getMessage()), e.getCause());
     } finally {
-      next.set(results.length);
+      next.set(count);
       running.forEach(f -> f.cancel(true));
-    }
-    for (int i = 0; i < results.length; i++) {
-      everyone.set(i, results[i]);
     }
   }
 
-  private Individual evaluate(Individual individual, int number, Values settings, Mutation mutation)
-      throws InterruptedException {
-    Individual now = individual;
-    if (individual.born() == number) {
-      now =
-          new Individual(
-              individual.id(),
-              individual.parent(),
-              number,
-              child(config, mutation, individual.genome(), individual.id()),
-              Double.NaN,
-              Double.NaN,
-              0);
+  private Individual born(Individual individual, int number, Mutation mutation) {
+    if (individual.born() != number) {
+      return individual;
     }
-    double fitness = fitness(now.genome(), now.id(), number, settings);
-    double costs =
-        settings.number("neuronCost") * now.hidden()
-            + settings.number("synapseCost") * now.genome().synapses().size();
-    return now.evaluated(fitness, fitness - costs);
+    Genome genome = child(config, mutation, individual.genome(), individual.id());
+    return new Individual(individual.id(), individual.parent(), number, genome, Double.NaN, Double.NaN, 0);
   }
 
   /** The offspring with this id. Always the same, so it can be made again if only the parent was saved. */
@@ -172,17 +230,9 @@ public final class Evolution implements AutoCloseable {
     return mirror == null ? mutation.mutate(parent, random) : mirror.full(mutation.mutate(mirror.half(parent), random));
   }
 
-  private double fitness(Genome genome, long id, int number, Values settings) throws InterruptedException {
-    var network = new Network(genome, rule);
-    int trials = settings.whole("trials");
-    double sum = 0;
-    for (int t = 0; t < trials; t++) {
-      if (Thread.interrupted()) {
-        throw new InterruptedException();
-      }
-      sum += trial(network, trialSeed(config, number, id, t), settings.on("randomActivity"));
-    }
-    return sum / trials;
+  private double trial(Individual individual, int number, int trial, Values settings) {
+    var network = new Network(individual.genome(), rule);
+    return trial(network, trialSeed(config, number, individual.id(), trial), settings.on("randomActivity"));
   }
 
   /** The seed of a trial, for repeating it. */
