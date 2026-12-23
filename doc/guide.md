@@ -1,0 +1,88 @@
+# User guide
+
+New here? Start with the [tutorial](tutorial.md). This guide explains how ISEE works and what the settings mean.
+
+## The network
+
+Every neuron has an activation. In each step, all neurons are updated at the same time:
+
+```
+new activation = decay * activation + bias + sum of (weight * output of the source neuron)
+output         = tanh(activation)      or  sigmoid(activation)
+```
+
+- **Inputs** show the sensors. They have no bias and nothing leads to them. With tanh, sensors go from -1 to 1, with sigmoid from 0 to 1.
+- **Outputs** drive the motors.
+- **Hidden** neurons are added and removed by the evolution.
+- Any connection is allowed, also from a neuron to itself. These loops are the memory of the network.
+- **Decay** (also called kappa) is 0 at first. With 0.9 a neuron forgets slowly.
+
+**Dynamic synapses** have no fixed weight. Their strength comes from a transmitter level of the source and a receptor level of the target, which a learning rule changes while the network runs. The rules of the original ISEE are lost; only the empty rule comes with it. A new rule is a small Java class, see `isee.cholsey.LearningRule`.
+
+## The evolution
+
+One generation:
+
+1. Every survivor gets the number of children that it earned.
+2. Every child is changed a little: weights, biases, new and lost synapses, new and lost neurons.
+3. Everyone tries the task, the parents too. The fitness is the average over the tries. What neurons and synapses cost is taken off.
+4. Fitter networks earn more children. The number is drawn at random; whoever gets none is gone.
+
+What to change first:
+
+| Setting | Meaning |
+|---|---|
+| `neuronCost`, `synapseCost` | They keep networks small. The standard values come from the original and are high. If nothing is learned, lower them first. |
+| `trials` | With more tries, luck counts less and networks hold up better. The time grows with it. |
+| `weightStep`, `weightProbability` | How boldly weights change. Tasks that need strong reactions need larger steps. |
+| `selectionStrength` | High values follow the best network closely. Low values keep variety. |
+| `populationSize` | More variety per generation. The number of networks varies around it, because parents stay. |
+| `sameStarts` | On: everyone in a generation gets the same starts, so the comparison is fair. |
+
+`isee settings` lists all of them with their standard values. The examples in `examples/` have settings that work well for the poles.
+
+## Tasks
+
+| Task | What the network has to do |
+|---|---|
+| `pole` | Balance a pole with 1 to 10 segments on a cart. Fitness: up to 100 points for 1000 steps. |
+| `old-pole` | The pole of the original ISEE, for comparisons |
+| `parity` | Say whether the number of active inputs is odd |
+| `yars` | Drive any robot in YARS. Fitness: a weighted sum of its sensors. |
+
+`isee tasks` lists the settings of each task. A new task is a Java class that implements `isee.donnington.Task`.
+
+About YARS:
+
+- Every try starts in the same way, whatever the seed. More than one try per network brings nothing.
+- The configuration must have exactly one robot, and its controller must be `TCPIP`.
+- If YARS crashes or does not answer, the try is repeated once with a new YARS.
+- If ISEE itself is killed by force (`kill -9`), YARS may stay behind. A normal stop and Ctrl-C end it as well.
+
+## The run folder
+
+| File | Contents |
+|---|---|
+| `config.json` | everything that decides the result: seed, task, settings, and changes during the run |
+| `generations.csv` | one line per generation |
+| `individuals.csv` | one line for everyone in every generation, with parent and fitness |
+| `networks.jsonl` | the network of everyone who had children |
+| `best.json` | the fittest network of the latest generation |
+| `checkpoint.json` | where to go on |
+
+- The same `config.json` gives the same files, byte for byte, on any number of processors. This does not hold between different kinds of processors, because `sin` and `exp` can differ in the last digit.
+- `isee run new-folder --config old-folder/config.json` repeats a run.
+- `isee extract <folder> --id <n> --to network.json` gets any network of the run, also one that had no children.
+- `best.json` follows the latest generation. The best network of a lucky generation is not always the most reliable one, so test it: `isee replay <folder> --trials 100 --seed 1000`.
+
+## Old files
+
+`isee convert old.xml new.json` reads a network of the original ISEE. `isee extract evolution.xml` lists what is in an old evolution file, and takes networks out of it. Negative decays and some levels were never written by the old program, so they cannot come back.
+
+Networks are written as `.json`, as `.gml` for drawing programs and as `.c`. The C file has no dependencies and computes the same as ISEE.
+
+## Differences from the original
+
+- Fixed mistakes are listed in [the plan](refactoring/PLAN.md). With `legacy=true` the evolution keeps those four that change how networks evolve.
+- There is one population per run. The original could evolve several together.
+- Gone: Dale's rule in its second form, and coupled learning parameters.

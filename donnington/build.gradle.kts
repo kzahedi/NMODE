@@ -6,3 +6,9 @@ plugins {
 dependencies {
     api(project(":cholsey"))
 }
+
+tasks.test {
+    // With these two, one test runs against the real YARS: the program, and its braitenberg_controller_tcpip.json.
+    inputs.property("yars", providers.environmentVariable("YARS").orElse(""))
+    inputs.property("yarsVehicle", providers.environmentVariable("YARS_VEHICLE").orElse(""))
+}
