@@ -127,7 +127,7 @@ class NewNetworkTest {
     }
   }
 
-  private static Net randomNet(Random random, int index) {
+  static Net randomNet(Random random, int index) {
     var net = new Net();
     net.setTransferfunction(index % 2 == 0 ? Transferfunction.TANH : Transferfunction.SIGM);
     net.setSynapseMode(index % 4 < 2 ? SynapseMode.CONVENTIONAL : SynapseMode.DYNAMIC);
