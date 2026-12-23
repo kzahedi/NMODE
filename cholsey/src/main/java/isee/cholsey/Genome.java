@@ -26,6 +26,7 @@ public record Genome(
     Objects.requireNonNull(transfer, "transfer");
     Objects.requireNonNull(synapseMode, "synapseMode");
     properties = List.copyOf(properties);
+    properties.forEach(p -> requireFinite(p, "a property"));
     neurons = List.copyOf(neurons);
     synapses = List.copyOf(synapses);
     for (int i = 0; i < synapses.size(); i++) {
