@@ -14,6 +14,7 @@ public final class RecordReference {
     Networks.record(folder.resolve("networks"));
     PolePhysics.record(folder.resolve("pole"));
     EvolutionFile.record(folder.resolve("files"));
+    LearningRules.record(folder.resolve("learning-rules"));
     out.println("Reference data written to " + folder);
   }
 }
