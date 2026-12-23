@@ -33,6 +33,8 @@ final class FormView extends VBox {
             boolean used = some.stream().anyMatch(f -> !f.text.get().equals(f.parameter.standard()));
             var open = new SimpleBooleanProperty(used);
             some.forEach(f -> f.problem.addListener((o, a, b) -> open.set(open.get() || !b.isEmpty())));
+            some.forEach(
+                f -> f.text.addListener((o, a, b) -> open.set(open.get() || !b.equals(f.parameter.standard()))));
             getChildren().add(new Section(group, open, column));
           }
         });
