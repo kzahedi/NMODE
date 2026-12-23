@@ -11,7 +11,12 @@ public final class Tasks {
               "pole",
               "A cart balances a pole of one or more segments",
               SegmentedPole.PARAMETERS,
-              SegmentedPole::new));
+              SegmentedPole::new),
+          new BuiltIn(
+              "old-pole",
+              "The pole demo of the original ISEE with its mistakes, for comparison only",
+              OldPole.PARAMETERS,
+              OldPole::new));
 
   private Tasks() {}
 
