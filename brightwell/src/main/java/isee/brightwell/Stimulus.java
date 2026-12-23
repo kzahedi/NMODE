@@ -24,8 +24,8 @@ public record Stimulus(Parameter parameter, double[] values) {
     double[] values = constant(low, before + during + after);
     int third = Math.max(1, (int) (during / 3.0 + 0.5));
     for (int i = 0; i < during; i++) {
-      double height = i < third ? (double) i / third : i < 2 * third ? 1 : (double) (3 * third - i) / third;
-      values[before + i] = low + height * (high - low);
+      double height = (double) (i < third ? i : 3 * third - i) / third;
+      values[before + i] = i >= third && i < 2 * third ? high : low + height * (high - low);
     }
     return new Stimulus(parameter, values);
   }
