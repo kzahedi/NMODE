@@ -31,10 +31,10 @@ import javax.xml.stream.XMLStreamReader;
 /**
  * Reads the XML files of the original ISEE (2002-2008).
  *
- * <p>The old readers sorted the neurons by type before they attached the synapses, and lost some values on the way. Here
- * the neurons keep the order of the file, because the numbers in the synapses refer to it. What the old program did not
- * write is lost: negative kappa, and the levels of a neuron unless both were above 0. For dynamic synapses the file has
- * the weight at the time of writing as strength.
+ * <p>The old readers sorted the neurons by type before they attached the synapses, and lost some values on the way.
+ * Here the neurons keep the order of the file, because the numbers in the synapses refer to it. What the old program
+ * did not write is lost: negative kappa, and the levels of a neuron unless both were above 0. For dynamic synapses the
+ * file has the weight at the time of writing as strength.
  *
  * <p>Attributes that the old grammar calls optional get the value that the old Hinton used if they are missing.
  */
@@ -66,8 +66,8 @@ public final class OldXml {
    * All individuals of an evolution file, in the order of the file. They are read one by one while the stream is used,
    * so the file may be larger than the memory. Close the stream, as it keeps the file open.
    *
-   * <p>The file of an evolution that was stopped by force has no end. The stream gives all complete individuals and then
-   * throws the {@link FileFormatException}.
+   * <p>The file of an evolution that was stopped by force has no end. The stream gives all complete individuals and
+   * then throws the {@link FileFormatException}.
    */
   public static Stream<Individual> individuals(Path file) throws IOException {
     Reader in = open(file);

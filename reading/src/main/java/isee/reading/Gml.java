@@ -9,8 +9,8 @@ import java.util.Locale;
 
 /**
  * Networks as GML, for graph programs such as yEd and Gephi. The picture has the inputs at the top, then the hidden
- * neurons in a circle, the outputs and the read buffers. Positive weights are red, negative ones blue, and the strongest
- * ones have the widest lines. The exact values are there too, for programs that calculate.
+ * neurons in a circle, the outputs and the read buffers. Positive weights are red, negative ones blue, and the
+ * strongest ones have the widest lines. The exact values are there too, for programs that calculate.
  */
 public final class Gml {
   private static final double DISTANCE = 80;

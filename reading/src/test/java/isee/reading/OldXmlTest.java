@@ -238,7 +238,8 @@ class OldXmlTest {
   void otherFilesAreRefused() {
     String empty = EVOLUTION.replace(NET, "");
     String twice = EVOLUTION.replace(NET, NET + NET);
-    for (String text : List.of("", "text", "{}", "<VisualNet/>", NET, "<Evolution>" + NET + "</Evolution>", empty, twice)) {
+    String outside = "<Evolution>" + NET + "</Evolution>";
+    for (String text : List.of("", "text", "{}", "<VisualNet/>", NET, outside, empty, twice)) {
       assertThrows(
           FileFormatException.class, () -> OldXml.individuals(new StringReader(text), "").toList(), text);
     }
