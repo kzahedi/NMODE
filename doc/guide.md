@@ -41,6 +41,29 @@ What to change first:
 
 `isee settings` lists all of them with their standard values. The examples in `examples/` have settings that work well for the poles.
 
+## The window
+
+`./gradlew :windsor:run` starts it. It keeps its runs in the folder `ISEE` in your home folder.
+
+**Evolve.** "New experiment" offers the settings of the examples, or choose a task yourself. While it runs, each dot in the plot is one network. Click one: the purple line shows its ancestors, and the card at the bottom left shows its network. Settings on the right can be changed during a run; they count from the next generation, and the run folder keeps a record of it. "Open a run" also opens runs from the command line.
+
+**Run.** Watch the selected network at work. Click a neuron or a connection to change it while it runs, cut a connection, or push the cart. "Undo" takes back one change at a time. The network can be saved, and exported as `.gml` or `.c`.
+
+**Analyse.** Shows what the network does by itself, without its task:
+
+| View | What it shows |
+|---|---|
+| Transients | the outputs over time |
+| Bifurcation | what happens in the long run while one value changes: a line is rest, several lines are a cycle, a cloud is chaos |
+| Basins | which behaviour each start leads to; more than one means that the network has a memory |
+| Steps to settle | how long that takes |
+| Period map | the length of the cycles while two values change |
+| Return map | an output against its own next value |
+| Liapunov exponents | above 0, small differences grow: chaos |
+| Centrality | which neurons matter for the connections |
+
+Drag a rectangle to zoom in. Click a point to see its values, then "Run it like this" takes them over into Run.
+
 ## Tasks
 
 | Task | What the network has to do |
@@ -69,6 +92,7 @@ About YARS:
 | `networks.jsonl` | the network of everyone who had children |
 | `best.json` | the fittest network of the latest generation |
 | `checkpoint.json` | where to go on |
+| `lock` | empty; keeps a second ISEE from working on the same run |
 
 - The same `config.json` gives the same files, byte for byte, on any number of processors. This does not hold between different kinds of processors, because `sin` and `exp` can differ in the last digit.
 - `isee run new-folder --config old-folder/config.json` repeats a run.

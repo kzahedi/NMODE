@@ -10,6 +10,8 @@ alias isee=$PWD/newbury/build/install/isee/bin/isee
 isee help
 ```
 
+Everything up to step 4 also works in the window: `./gradlew :windsor:run`, then "New experiment". The [user guide](guide.md#the-window) explains it.
+
 ## 1. Balance a pole
 
 A cart stands on a track of 4.8 m. A pole of 1 m stands on it and wants to fall. The network sees where the cart is, how far the pole leans and how fast both change. It pushes the cart with up to 10 N to the left or right.
