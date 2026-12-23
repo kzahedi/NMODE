@@ -18,6 +18,7 @@ public final class RecordReference {
     EvolutionFile.record(folder.resolve("files"));
     LearningRules.record(folder.resolve("learning-rules"));
     Exports.record(folder.resolve("networks"), folder.resolve("exports"));
+    MutationStep.record(folder.resolve("baseline"));
     out.println("Reference data written to " + folder);
   }
 }

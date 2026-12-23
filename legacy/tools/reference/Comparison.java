@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.IntPredicate;
 import java.util.stream.Collectors;
+import java.util.stream.DoubleStream;
 
 /**
  * Do two files like generations.csv come from the same evolution? {@code Comparison <new file> <reference file>}
@@ -69,17 +70,33 @@ public final class Comparison {
     return averages;
   }
 
-  /** Two-sided p value from the normal approximation, which is good enough from about 10 runs on. Ties count half. */
+  /** Two-sided p value from the normal approximation, which is good enough from about 10 values on. Corrected for ties. */
   static double mannWhitney(double[] a, double[] b) {
-    double wins = 0;
-    for (double x : a) {
-      for (double y : b) {
-        wins += x > y ? 1 : x == y ? 0.5 : 0;
-      }
-    }
     double n = a.length;
     double m = b.length;
-    double z = Math.max(0, Math.abs(wins - n * m / 2) - 0.5) / Math.sqrt(n * m * (n + m + 1) / 12);
+    double[] all = DoubleStream.concat(Arrays.stream(a), Arrays.stream(b)).sorted().toArray();
+    double[] sorted = a.clone();
+    Arrays.sort(sorted);
+    double ranks = 0;
+    double ties = 0;
+    int next = 0;
+    for (int start = 0, end; start < all.length; start = end) {
+      end = start;
+      while (end < all.length && all[end] == all[start]) {
+        end++;
+      }
+      double count = end - start;
+      ties += count * count * count - count;
+      for (; next < sorted.length && sorted[next] == all[start]; next++) {
+        ranks += (start + 1 + end) / 2.0;
+      }
+    }
+    double wins = ranks - n * (n + 1) / 2;
+    double variance = n * m / 12 * (n + m + 1 - ties / ((n + m) * (n + m - 1)));
+    if (variance == 0) {
+      return 1;
+    }
+    double z = Math.max(0, Math.abs(wins - n * m / 2) - 0.5) / Math.sqrt(variance);
     return Math.min(1, 2 * upperTail(z));
   }
 

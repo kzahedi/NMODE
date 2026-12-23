@@ -1,6 +1,6 @@
 # ISEE refactoring plan
 
-Status: main decisions made on 23 December 2026 (section 7). Phase 0 in progress on the local branch `modernise`; nothing pushed.
+Status: main decisions made on 23 December 2026 (section 7). Phase 0 is done on the local branch `modernise`, except that GitHub Actions has not run yet: nothing is pushed.
 
 ## 1. Goal
 
@@ -95,26 +95,29 @@ How they work together: EvoSun sends each network as XML over TCP to Hinton. Hin
 | 27 | The exported C code does not compile and computes something else: no kappa, no input bias, a steeper sigmoid, a transfer function on read buffers. | `NetConverter.java:330`, `:558`, `:623` | measured |
 | 28 | GML has edges to read buffers, but no node for them. | `NetConverter.java:921` | measured |
 | 29 | Hinton and Brightwell quit at start on macOS, because they ask for the Windows look. A stand-in in `legacy/shims` works around it. | `HintonMain.java:175`, `BrightwellMain.java:97` | measured |
+| 30 | The written grammar does not list kappa. | `Net.java:995` | measured |
+| 31 | Going back to the start activations returns to the first random start, not the latest. | `Net.java:119` | measured |
+| 32 | A copy of a network loses its properties. | `Net.java:765` | measured |
 
 With the built-in settings, 5 and 13 affect evolution, 17 the displayed curves, and 6 and 7 the pole demo slightly. Bug 1 can occur with the shipped parameter files. Whether old results depended on a bug is a scientific question, so each fix is a separate, documented change.
 
 ### Measured baseline
 
-Old evolution code with the old pole simulator, in one process, on Java 25: 30 runs, 200 generations, population 50, default settings.
+Old evolution code with the old pole simulator, on Java 25, seeded and repeatable: 30 runs, 200 generations, 50 individuals, 1000 steps per evaluation. Driver: `legacy/tools/reference/Baseline.java`. A test shows that it does exactly what the old program's own generation loop does.
 
 | Generation | Median best fitness | Lowest run | Highest run |
 |---|---|---|---|
-| 1 | 11.72 | 7.25 | 95.73 |
-| 10 | 64.01 | 4.81 | 98.98 |
-| 50 | 90.48 | 6.15 | 97.00 |
-| 200 | 91.03 | 7.88 | 97.91 |
+| 1 | 10.48 | 5.01 | 69.63 |
+| 10 | 49.49 | 6.87 | 98.47 |
+| 50 | 83.24 | 7.00 | 97.03 |
+| 100 | 87.74 | 8.91 | 98.02 |
+| 200 | 90.16 | 12.79 | 98.11 |
 
-- 508,166 evaluations in 167 seconds on one core, about 3,000 per second. The TCP and XML round trip is not included, so real use was slower.
-- At least one of the 30 runs had not learned the task by generation 200 (best 7.88).
-- Each evaluation is a single trial from a random start, so fitness is noisy: the best of generation 1 reached 95.73 by luck.
-- The best networks have a median of 6 neurons, the minimum. This task does not test structure evolution, so harder ones are needed (section 4, test program).
-
-These numbers come from a first, unseeded driver. The seeded one is `legacy/tools/reference/Baseline.java`.
+- 509,559 evaluations. A first, unseeded run took 167 seconds on one core, about 3,000 evaluations per second. The TCP and XML round trip is not included, so real use was slower.
+- These are the defaults of the old classes. The EvoSun window starts with 35 individuals and 2000 steps, which roughly doubles the fitness values. For the comparison, old and new only need equal settings, so 50 and 1000 stay.
+- At least one of the 30 runs had not learned the task by generation 200 (best 12.79).
+- Each evaluation is a single trial from a random start, so fitness is noisy.
+- The best networks have a median of 7 neurons, with 6 as the minimum. This task hardly tests structure evolution, so harder ones are needed (section 4, test program).
 
 ## 3. Approach
 
@@ -246,7 +249,10 @@ Each phase ends with something that works. The next one starts after your OK.
 **Phase 2: evolution without a UI**
 - `wallingford`, `donnington` with the segmented pole balancer and parity, `newbury`.
 - Bugs 1, 5, 8, 13, 14 and 17 fixed. A `legacy` switch keeps the old behaviour of 1, 8, 13 and 14 for comparison.
-- *Done when* the same seed gives identical files on 1 and on all cores; with the `legacy` switch, 30 runs match the baseline curve statistically; speed per core is at least that of the old code.
+- *Done when* the same seed gives identical files on 1 and on all cores; speed per core is at least that of the old code, timed side by side.
+- *Same evolution as before when*, with the `legacy` switch and the settings of the baseline:
+  1. 30 runs pass `reference.Comparison` against `reference/baseline/generations.csv`: five averages per run, Mann-Whitney test, every p at least 0.002. Measured: about 1% false alarms. After a failure, repeat once with new seeds; it counts if the same number fails again.
+  2. one mutation step on fixed parents passes the comparison with `reference/baseline/mutation-step.csv`, and one selection step on fixed fitness values matches the old code. Whole runs miss small mistakes: a weight step of 0.25 instead of 0.2 was found in only 6% of the tries, but always by the single step.
 - *Pole balancer done when* energy stays constant without friction and motor force; 1 segment gives the textbook cart-pole motion; evolution solves 1 segment without speeds and 2 segments. The result for 3 segments is reported either way.
 
 **Phase 3: YARS**
