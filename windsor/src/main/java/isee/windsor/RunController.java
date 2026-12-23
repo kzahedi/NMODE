@@ -1,0 +1,310 @@
+package isee.windsor;
+
+import isee.cholsey.Genome;
+import isee.donnington.Task;
+import isee.donnington.Values;
+import isee.wallingford.Evolution;
+import isee.wallingford.Generation;
+import isee.wallingford.Individual;
+import isee.wallingford.RunConfig;
+import isee.wallingford.RunFolder;
+import isee.wallingford.RunFolder.Entry;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * One run on disk: shows what is there and lets the evolution go on, in a thread of its own. All methods can be called
+ * from any thread, and none of them waits for the evolution, except {@link #close}.
+ */
+final class RunController implements AutoCloseable {
+  enum State {
+    /** Only the folder. The evolution is not in memory. */
+    STOPPED,
+    RUNNING,
+    /** Finishes the present generation first. */
+    PAUSING,
+    PAUSED,
+    STOPPING,
+    /** Stopped by a problem. It can go on from the last complete generation. */
+    FAILED;
+
+    boolean busy() {
+      return this == RUNNING || this == PAUSING || this == STOPPING;
+    }
+  }
+
+  private static final long PATIENCE = 20_000;
+
+  private final RunFolder folder;
+  private final History history = new History();
+  private volatile RunConfig config;
+  private volatile List<Entry> latest = List.of();
+  /** The latest generation with its networks, if it was made here. */
+  private volatile Generation generation;
+
+  private volatile Runnable listener = () -> {};
+
+  // Guarded by this.
+  private State state = State.STOPPED;
+  private String problem = "";
+  private int until;
+  private Values wanted;
+  private Evolution ready;
+  private Thread worker;
+  /** The worker while it makes a generation. It must not be interrupted while it writes files. */
+  private Thread evaluating;
+  private boolean closed;
+
+  private RunController(RunFolder folder, RunConfig config, Evolution ready) {
+    this.folder = folder;
+    this.config = config;
+    this.ready = ready;
+  }
+
+  /** Makes the folder for a new run. A wrong setting is found here, before there is a folder. */
+  static RunController create(Path path, RunConfig config, Function<String, Task> tasks, int threads)
+      throws IOException {
+    var evolution = new Evolution(config, threads);
+    try {
+      return new RunController(RunFolder.create(path, config, tasks), config, evolution);
+    } catch (IOException | RuntimeException e) {
+      evolution.close();
+      throw e;
+    }
+  }
+
+  /** Reads a run, whoever wrote it. */
+  static RunController open(Path path, Function<String, Task> tasks) throws IOException {
+    RunFolder folder = RunFolder.open(path, tasks);
+    var run = new RunController(folder, folder.config(), null);
+    var everyone = new ArrayList<Entry>();
+    try {
+      folder.forEachIndividual(
+          entry -> {
+            if (!everyone.isEmpty() && everyone.getFirst().generation() != entry.generation()) {
+              run.show(everyone);
+              everyone.clear();
+            }
+            everyone.add(entry);
+          });
+      if (!everyone.isEmpty()) {
+        run.show(everyone);
+      }
+    } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+      throw new IOException(path.resolve("individuals.csv") + " is damaged: " + e.getMessage(), e);
+    }
+    return run;
+  }
+
+  private void show(List<Entry> everyone) {
+    history.add(everyone);
+    latest = List.copyOf(everyone);
+  }
+
+  /** Called after every change, from the thread that made it. */
+  void onChange(Runnable action) {
+    listener = action;
+  }
+
+  /** Starts or goes on, and pauses after this generation. */
+  void start(int last, int threads) {
+    synchronized (this) {
+      if (closed || state == State.STOPPING) {
+        return;
+      }
+      until = last;
+      problem = "";
+      state = State.RUNNING;
+      if (worker == null) {
+        worker = Thread.ofPlatform().daemon().name("run " + folder.path().getFileName()).start(() -> work(threads));
+      }
+      notifyAll();
+    }
+    listener.run();
+  }
+
+  /** Pauses after the present generation. */
+  void pause() {
+    synchronized (this) {
+      if (state != State.RUNNING) {
+        return;
+      }
+      state = State.PAUSING;
+    }
+    listener.run();
+  }
+
+  /** Ends the evolution without finishing the present generation. {@link #start} goes on from the folder. */
+  void stop() {
+    synchronized (this) {
+      if (worker == null) {
+        return;
+      }
+      state = State.STOPPING;
+      if (evaluating != null) {
+        evaluating.interrupt();
+      }
+      notifyAll();
+    }
+    listener.run();
+  }
+
+  /** New settings from the next generation on, also if that is made only after a pause. */
+  void change(Values settings) {
+    synchronized (this) {
+      wanted = settings;
+    }
+    listener.run();
+  }
+
+  /** The settings for the next generation. */
+  Values settings() {
+    synchronized (this) {
+      return wanted != null ? wanted : config.evolutionAt(history.generations() + 1);
+    }
+  }
+
+  private void work(int threads) {
+    Throwable failure = null;
+    try (Evolution evolution = evolution(threads)) {
+      while (next(evolution)) {
+        Generation made;
+        try {
+          made = evolution.next();
+        } finally {
+          synchronized (this) {
+            evaluating = null;
+            Thread.interrupted(); // A stop that came too late must not disturb the writing.
+          }
+        }
+        synchronized (folder) {
+          folder.append(made, evolution);
+        }
+        config = evolution.config();
+        generation = made;
+        show(History.entries(made));
+        listener.run();
+      }
+    } catch (InterruptedException e) {
+      // Stopped in the middle of a generation, which is lost. The folder has the one before.
+    } catch (Throwable e) {
+      failure = e;
+    }
+    synchronized (this) {
+      worker = null;
+      state = failure == null ? State.STOPPED : State.FAILED;
+      problem = failure == null ? "" : Words.problem(failure);
+      notifyAll();
+    }
+    listener.run();
+  }
+
+  private Evolution evolution(int threads) throws IOException {
+    synchronized (this) {
+      if (ready != null) {
+        Evolution first = ready;
+        ready = null;
+        return first;
+      }
+    }
+    synchronized (folder) {
+      return folder.resume(threads);
+    }
+  }
+
+  /** Waits while the run is paused. Returns whether to make another generation. */
+  private boolean next(Evolution evolution) throws InterruptedException {
+    synchronized (this) {
+      if (state == State.PAUSING || state == State.RUNNING && evolution.state().generation() >= until) {
+        state = State.PAUSED;
+      }
+    }
+    if (state() == State.PAUSED) {
+      listener.run();
+    }
+    synchronized (this) {
+      while (state == State.PAUSED) {
+        wait();
+      }
+      if (state == State.STOPPING) {
+        return false;
+      }
+      if (wanted != null) {
+        if (!wanted.equals(evolution.config().evolutionAt(evolution.state().generation() + 1))) {
+          evolution.change(wanted);
+        }
+        config = evolution.config();
+        wanted = null;
+      }
+      evaluating = Thread.currentThread();
+      return true;
+    }
+  }
+
+  synchronized State state() {
+    return state;
+  }
+
+  /** Why it failed, or empty. */
+  synchronized String problem() {
+    return problem;
+  }
+
+  History history() {
+    return history;
+  }
+
+  /** With all changes so far. */
+  RunConfig config() {
+    return config;
+  }
+
+  /** Everyone in the latest generation, the best after costs first. Empty before the first one. */
+  List<Entry> latest() {
+    return latest;
+  }
+
+  Path path() {
+    return folder.path();
+  }
+
+  /** The network of anyone in the run. May have to read the folder, so not for the thread of the window. */
+  Genome genome(long id) throws IOException {
+    Generation now = generation;
+    if (now != null) {
+      for (Individual i : now.individuals()) {
+        if (i.id() == id) {
+          return i.genome();
+        }
+      }
+    }
+    synchronized (folder) {
+      return folder.genome(id);
+    }
+  }
+
+  /** Stops and waits until the last file is written. */
+  @Override
+  public void close() {
+    Thread running;
+    synchronized (this) {
+      closed = true;
+      if (ready != null) {
+        ready.close();
+        ready = null;
+      }
+      running = worker;
+    }
+    stop();
+    if (running != null) {
+      try {
+        running.join(PATIENCE);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+}

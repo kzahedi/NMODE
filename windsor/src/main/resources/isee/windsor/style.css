@@ -1,0 +1,86 @@
+/* Colours come from Theme.java: -ground -panel -line -ink -soft -faint -select */
+.root {
+  -fx-font-family: "Barlow";
+  -fx-font-size: 14px;
+  -fx-focus-color: -select;
+  -fx-faint-focus-color: transparent;
+}
+.window { -fx-background-color: -ground; }
+.label { -fx-text-fill: -ink; }
+.row { -fx-alignment: center-left; }
+.name { -fx-font-family: "Barlow SemiBold"; -fx-font-size: 22px; }
+.title { -fx-font-family: "Barlow SemiBold"; -fx-font-size: 24px; }
+.heading { -fx-font-family: "Barlow SemiBold"; -fx-font-size: 16px; }
+.group { -fx-font-family: "Barlow Medium"; -fx-text-fill: -soft; -fx-padding: 8 0 0 0; }
+.soft { -fx-text-fill: -soft; }
+.help { -fx-text-fill: -soft; -fx-font-size: 13px; }
+.problem { -fx-text-fill: -ink; -fx-background-color: -panel; -fx-border-color: -ink; -fx-border-width: 0 0 0 4; -fx-padding: 8 12; }
+.problem-text { -fx-text-fill: -ink; -fx-font-family: "Barlow SemiBold"; }
+.page { -fx-padding: 18 22; -fx-background-color: -ground; }
+.start { -fx-padding: 14 22; -fx-border-color: -line transparent transparent transparent; }
+
+.top { -fx-background-color: -panel; -fx-border-color: transparent transparent -line transparent; -fx-padding: 10 18; }
+.sidebar { -fx-background-color: -panel; -fx-border-color: transparent -line transparent transparent; }
+.runs { -fx-padding: 16; }
+.chosen { -fx-padding: 16; -fx-border-color: -select transparent transparent transparent; -fx-border-width: 3 0 0 0; }
+.stage { -fx-padding: 18 22; }
+.side { -fx-background-color: -panel; -fx-border-color: transparent transparent transparent -line; }
+.inspector { -fx-padding: 18; -fx-background-color: -panel; }
+.foot { -fx-padding: 14 18; -fx-border-color: -line transparent transparent transparent; }
+
+.button, .toggle-button {
+  -fx-background-color: transparent;
+  -fx-background-radius: 5;
+  -fx-border-radius: 5;
+  -fx-text-fill: -ink;
+  -fx-padding: 6 13;
+  -fx-cursor: hand;
+}
+.button:focus-visible, .toggle-button:focus-visible { -fx-border-color: -select; -fx-border-width: 2; }
+.plain { -fx-border-color: -faint; }
+.plain:hover { -fx-background-color: -line; }
+.plain:selected { -fx-background-color: -ink; -fx-text-fill: -panel; }
+.main { -fx-background-color: -ink; -fx-text-fill: -panel; -fx-min-width: 96; -fx-font-family: "Barlow Medium"; -fx-border-color: -ink; }
+.main:hover { -fx-background-color: -soft; }
+.link { -fx-text-fill: -select; -fx-padding: 6 0; }
+.link:hover { -fx-underline: true; }
+
+.choice { -fx-border-color: -faint; -fx-border-radius: 5; -fx-padding: 0; -fx-alignment: center-left; -fx-max-height: 32; }
+.choice .toggle-button { -fx-background-radius: 4; -fx-padding: 6 11; -fx-text-fill: -soft; }
+.choice .toggle-button:hover { -fx-text-fill: -ink; }
+.choice .toggle-button:selected { -fx-background-color: -ink; -fx-text-fill: -panel; }
+.modes { -fx-border-color: transparent; -fx-spacing: 4; }
+.modes .toggle-button { -fx-font-family: "Barlow Medium"; -fx-font-size: 16px; -fx-padding: 6 16; }
+
+.runs .toggle-button { -fx-alignment: center-left; -fx-padding: 8 12; }
+.runs .toggle-button:hover { -fx-background-color: -ground; }
+.runs .toggle-button:selected { -fx-background-color: -line; -fx-font-family: "Barlow Medium"; }
+
+.text-field { -fx-background-color: -panel; -fx-background-radius: 5; -fx-border-color: -faint; -fx-border-radius: 5; -fx-text-fill: -ink; -fx-prompt-text-fill: -soft; -fx-highlight-fill: -select; -fx-highlight-text-fill: -panel; -fx-padding: 4 8; }
+.text-field:focused { -fx-border-color: -select; }
+.text-field.number { -fx-alignment: center-right; -fx-font-family: "Barlow Medium"; }
+.text-field.wrong { -fx-border-color: -ink; -fx-border-width: 2; -fx-padding: 3 7; }
+.section { -fx-font-family: "Barlow Medium"; -fx-text-fill: -soft; -fx-alignment: center-left; -fx-padding: 6 0 2 0; }
+.section:hover { -fx-text-fill: -ink; }
+
+.changed { -fx-text-fill: -select; -fx-font-family: "Barlow SemiBold"; }
+.slider { -fx-padding: 3 0; }
+.slider .track { -fx-background-color: -line; -fx-background-radius: 2; -fx-pref-height: 4; }
+.slider .thumb { -fx-background-color: -ink; -fx-background-radius: 8; -fx-padding: 7; }
+.slider:focused .thumb { -fx-background-color: -select; }
+
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: -panel; -fx-background: -panel; -fx-padding: 0; }
+.ground, .ground > .viewport { -fx-background-color: -ground; -fx-background: -ground; }
+.scroll-bar { -fx-background-color: transparent; -fx-pref-width: 9; }
+.scroll-bar .thumb { -fx-background-color: -faint; -fx-background-radius: 4; }
+.scroll-bar .track, .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-background-color: transparent; -fx-padding: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-padding: 0; -fx-shape: ""; }
+
+.table-view { -fx-background-color: -panel; -fx-border-color: -line; -fx-padding: 0; -fx-table-cell-border-color: transparent; }
+.table-view .column-header, .table-view .column-header-background, .table-view .filler { -fx-background-color: -panel; -fx-border-color: transparent transparent -line transparent; -fx-size: 30; }
+.table-view .column-header .label { -fx-text-fill: -soft; -fx-font-family: "Barlow"; -fx-font-weight: normal; -fx-alignment: center-right; -fx-padding: 0 12 0 0; }
+.table-row-cell { -fx-background-color: -panel; -fx-cell-size: 27; }
+.table-row-cell:hover { -fx-background-color: -ground; }
+.table-row-cell:selected { -fx-background-color: -select; }
+.table-cell { -fx-text-fill: -ink; -fx-alignment: center-right; -fx-padding: 0 12 0 0; -fx-border-color: transparent; }
+.table-row-cell:selected .table-cell { -fx-text-fill: -panel; }
