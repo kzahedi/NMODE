@@ -1,0 +1,114 @@
+<Net Transferfunction="sigm" SynapseMode="conventional">
+  <Neuron Bias="0.11453668871784758"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="-1.7137547777136803"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="0.7209141362019595"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="0.2995489726280088"
+          TransmitterLevel="0.6194380238379218"
+           ReceptorLevel="0.1767087654372248"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="output"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="2.320361892040549" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="1" Strength="-1.1499139106055105" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="2" Strength="-2.50570800549938" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="4" Strength="-3.5687198017750195" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.2846784274631112"
+          TransmitterLevel="0.9225193330683543"
+           ReceptorLevel="0.2743719976424357"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="output"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="4" Strength="-4.867138088084599" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="6" Strength="-1.9321960854708005" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.3267713124560401"
+          TransmitterLevel="0.5800526116667942"
+           ReceptorLevel="0.04286126786177191"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="output"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="3" Strength="2.5252028822555763" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="7" Strength="3.044081735109934" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.04357867104193944"
+          TransmitterLevel="0.23554925357442957"
+           ReceptorLevel="0.3903170346812319"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="hidden"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="2.188240290660641" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="2" Strength="2.829328027571404" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="7" Strength="-2.671346930091233" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.6293125203379"
+          TransmitterLevel="0.7084969761151485"
+           ReceptorLevel="0.12300854101632952"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Kappa="0.18409085020958005"
+          Layer="hidden"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="-3.403660526649508" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="5" Strength="-2.2893979588463957" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+</Net>

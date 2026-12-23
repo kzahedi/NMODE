@@ -1,0 +1,5 @@
+neuron,type,bias,kappa,transmitter,receptor,transfer,synapseMode
+0,input,1.0464399825903354,0.0,1.0,0.0,sigm,conventional
+1,input,-0.5220633925070683,0.0,1.0,0.0,sigm,conventional
+2,input,-1.4085796428500783,0.0,1.0,0.0,sigm,conventional
+3,output,-1.4709676772794633,0.0,0.8387601228390147,0.05783288321798996,sigm,conventional

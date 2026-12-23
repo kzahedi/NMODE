@@ -1,0 +1,51 @@
+<Net Transferfunction="sigm" SynapseMode="conventional">
+  <Neuron Bias="1.0464399825903354"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="-0.5220633925070683"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="-1.4085796428500783"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="-1.4709676772794633"
+          TransmitterLevel="0.8387601228390147"
+           ReceptorLevel="0.05783288321798996"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="output"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="1" Strength="2.572349152970477" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="2" Strength="0.7207873442634676" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="3" Strength="-0.8227900284514758" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+</Net>
