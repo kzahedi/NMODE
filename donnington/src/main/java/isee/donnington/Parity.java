@@ -8,10 +8,10 @@ import java.util.stream.IntStream;
  * The network has to say whether an odd number of its inputs is on: XOR for two inputs. A small task with a known
  * answer that no network without hidden neurons or feedback can solve.
  *
- * <p>Every pattern of inputs comes once per trial, in random order. It stays for some steps, and only the last of them
- * count, because the signal needs time to pass the network. The network is not reset in between. The parity simulator of
- * the original ISEE only read patterns from a file, which is lost, and left the fitness to the user; so patterns,
- * settling and fitness are new here.
+ * <p>Every pattern of inputs comes once per trial, in random order. It stays for some steps, and only the last of
+ * them count, because the signal needs time to pass the network. The network is not reset in between. The parity
+ * simulator of the original ISEE only read patterns from a file, which is lost, and left the fitness to the user; so
+ * patterns, settling and fitness are new here.
  */
 public final class Parity implements Environment {
   private static final double ON = 1;
