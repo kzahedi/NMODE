@@ -10,6 +10,7 @@ import cholsey.Net;
 import java.awt.event.ActionListener;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -31,24 +32,33 @@ public final class Old {
     return out;
   }
 
-  public static void set(Object target, String field, Object value) {
+  public static void set(Object target, String name, Object value) {
     try {
-      var f = target.getClass().getDeclaredField(field);
-      f.setAccessible(true);
-      f.set(target, value);
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException(target.getClass() + "." + field, e);
+      field(target, name).set(target, value);
+    } catch (IllegalAccessException e) {
+      throw new IllegalStateException(e);
     }
   }
 
-  public static double getDouble(Object target, String field) {
+  public static double getDouble(Object target, String name) {
     try {
-      var f = target.getClass().getDeclaredField(field);
-      f.setAccessible(true);
-      return f.getDouble(target);
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException(target.getClass() + "." + field, e);
+      return field(target, name).getDouble(target);
+    } catch (IllegalAccessException e) {
+      throw new IllegalStateException(e);
     }
+  }
+
+  private static Field field(Object target, String name) {
+    for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+      try {
+        Field field = c.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+      } catch (NoSuchFieldException e) {
+        // Perhaps in the superclass.
+      }
+    }
+    throw new IllegalArgumentException(target.getClass() + " has no field " + name);
   }
 
   public static Gauss gauss(long seed) {
@@ -59,6 +69,11 @@ public final class Old {
 
   public static Pole pole(long seed) {
     var pole = new Pole();
+    prepare(pole, seed);
+    return pole;
+  }
+
+  static void prepare(Pole pole, long seed) {
     pole.setMode(Pole.EVO);
     pole.setPlotMode(Pole.SHOW_ALL);
     ActionListener nobody = e -> {};
@@ -67,7 +82,6 @@ public final class Old {
     pole.setClientPanel(nobody);
     pole.setParameterPanel(nobody);
     set(pole, "rand", new Random(seed));
-    return pole;
   }
 
   public static Population population(String name, int size, long seed) {
