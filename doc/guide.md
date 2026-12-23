@@ -102,7 +102,7 @@ With `forward` set, the task `yars` rewards walking, in metres. All sensors are 
 | `penalty`, `tolerance`, `limits` | Points lost per step, from which value on, and when the trial ends. |
 | `reversalPenalty` | Points lost whenever a motor command changes its direction. |
 
-A walk is natural if every foot is on the ground for at least 30% and in the air for at least 20% of the time (the least used foot counts extra), at least half of the feet carry the robot for 80% of the time, and the joints move smoothly. With `alternate`, neighbouring legs should not be in the air together, and with `height` the body should not bob. The parts are multiplied, because none can replace another; only smooth joints and a calm body are averaged. No pattern of steps is prescribed; the tripod of insects is simply one that fulfils all of it. All of this is multiplied with the way, so standing still earns nothing.
+A walk is natural if every foot is on the ground for at least 30% and in the air for at least 20% of the time (the least used foot counts extra), at least half of the feet always carry the robot, and the joints move smoothly. With `alternate`, neighbouring legs should not be in the air together, and with `height` the body should not bob. The parts are multiplied, because none can replace another; only smooth joints and a calm body are averaged. No pattern of steps is prescribed; the tripod of insects is simply one that fulfils all of it. All of this is multiplied with the way, so standing still earns nothing.
 
 Trials differ a lot by luck. `trials` with `worstWeight` lets the worst start count, and `screening` saves time: after the first start only the better half gets the others.
 

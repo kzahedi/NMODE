@@ -22,7 +22,7 @@ final class Walking {
   /** Of the body, standard deviation of its tilt in degrees: with this only half of the way counts. */
   private static final double ROCKING = 8;
   /** Enough feet should carry the robot for this share of the time. */
-  private static final double SUPPORT = 0.8;
+  private static final double SUPPORT = 1;
   /** Alternation, see {@link #alternation}: what counts as none, and as perfect. */
   private static final double UNRELATED = 0.5;
   private static final double ALTERNATING = 0.9;
