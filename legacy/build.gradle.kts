@@ -65,13 +65,17 @@ val prepareRun = tasks.register<Sync>("prepareRun") {
     // Plug-ins are found by listing class files in folders below the working directory.
     from(sourceSets.main.get().output.classesDirs)
     into(runDirectory)
+    // The old programs save their files here, for example evotask_<date>.xml. Do not delete those.
+    preserve {
+        exclude("**/*.class")
+    }
 }
 
 val referenceDirectory = rootProject.layout.projectDirectory.dir("reference")
 
 tasks.test {
     useJUnitPlatform()
-    dependsOn(prepareRun)
+    inputs.files(prepareRun).withPropertyName("runDirectory").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(referenceDirectory).withPathSensitivity(PathSensitivity.RELATIVE)
     workingDir(runDirectory)
     systemProperty("java.awt.headless", "true")
@@ -80,7 +84,7 @@ tasks.test {
         // Uses Java's own sin, cos and exp instead of the processor-specific ones, like another platform would.
         jvmArgs(
             "-XX:+UnlockDiagnosticVMOptions",
-            "-XX:DisableIntrinsic=_dsin,_dcos,_dtan,_dexp,_dlog,_dpow"
+            "-XX:DisableIntrinsic=_dsin,_dcos,_dtan,_dtanh,_dexp,_dlog,_dpow"
         )
         inputs.property("noMathIntrinsics", true)
     }
