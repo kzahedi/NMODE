@@ -17,6 +17,9 @@ import java.util.Random;
  *
  * <p>{@code Baseline <folder>} runs everything and writes generations.csv. The old code has global state, so the runs
  * are spread over several Java processes, not threads.
+ *
+ * <p>"Default" means the values in the constructors of Population and Pole: 50 individuals, trials of 1000 steps. The
+ * EvoSun window sets 35 individuals and 2000 steps instead (EvoSun.java:82, EvoCtrlPanel.java:136).
  */
 public final class Baseline {
   static final int RUNS = 30;
@@ -37,8 +40,11 @@ public final class Baseline {
     print(file);
     Path reference = Path.of(System.getProperty("reference.dir"), "baseline", "generations.csv");
     if (!Files.isSameFile(file, reference)) {
-      long line = Files.mismatch(file, reference);
-      System.out.println(line < 0 ? "Identical to the reference." : "Differs from the reference at byte " + line + ".");
+      long at = Files.mismatch(file, reference);
+      if (at >= 0) {
+        throw new IOException(file + " differs from " + reference + " at byte " + at);
+      }
+      System.out.println("Identical to the reference.");
     }
   }
 
@@ -97,7 +103,11 @@ public final class Baseline {
   public static void run(int run, int generations, PrintWriter out) {
     var population = Old.population("run" + run, POPULATION, 10_000L + 10 * run);
     Pole pole = Old.pole(10_002L + 10 * run);
-    var random = new Random(10_003L + 10 * run);
+    run(run, generations, population, pole, new Random(10_003L + 10 * run), out);
+  }
+
+  /** The generation loop of Evolution.evoStep. Old.evaluate replaces the way through XML and the network. */
+  static void run(int run, int generations, Population population, Pole pole, Random random, PrintWriter out) {
     for (int generation = 1; generation <= generations; generation++) {
       population.reproduction();
       population.variation();
@@ -116,6 +126,11 @@ public final class Baseline {
     }
   }
 
+  static double median(double[] sorted) {
+    int half = sorted.length / 2;
+    return sorted.length % 2 == 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
+  }
+
   private static void print(Path file) throws IOException {
     List<Csv.Row> rows = Csv.read(file);
     System.out.println("generation  best fitness: median  lowest  highest | mean fitness: median");
@@ -124,8 +139,8 @@ public final class Baseline {
       double[] best = now.stream().mapToDouble(r -> r.number("bestFitness")).sorted().toArray();
       double[] mean = now.stream().mapToDouble(r -> r.number("meanFitness")).sorted().toArray();
       System.out.printf(
-          Locale.ROOT, "%10d  %20.2f  %6.2f  %7.2f | %20.2f%n", generation, best[best.length / 2], best[0],
-          best[best.length - 1], mean[mean.length / 2]);
+          Locale.ROOT, "%10d  %20.2f  %6.2f  %7.2f | %20.2f%n", generation, median(best), best[0],
+          best[best.length - 1], median(mean));
     }
     System.out.println("evaluations: " + rows.stream().mapToInt(r -> r.integer("individuals")).sum());
   }
