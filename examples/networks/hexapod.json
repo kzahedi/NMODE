@@ -1,5 +1,5 @@
 {
-  "format": "isee-network",
+  "format": "nmode-network",
   "version": 1,
   "transfer": "tanh",
   "synapseMode": "conventional",

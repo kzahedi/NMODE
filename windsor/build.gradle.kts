@@ -1,6 +1,6 @@
 // The application with its window: ./gradlew :windsor:run
 plugins {
-    id("isee.java-module")
+    id("nmode.java-module")
     application
 }
 
@@ -35,12 +35,12 @@ val listExamples by tasks.registering {
 }
 
 tasks.processResources {
-    from(examples) { into("isee/windsor/examples") }
-    from(listExamples) { into("isee/windsor/examples") }
+    from(examples) { into("nmode/windsor/examples") }
+    from(listExamples) { into("nmode/windsor/examples") }
 }
 
 application {
-    mainModule = "isee.windsor"
-    mainClass = "isee.windsor.Windsor"
+    mainModule = "nmode.windsor"
+    mainClass = "nmode.windsor.Windsor"
     applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }

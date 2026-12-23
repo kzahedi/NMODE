@@ -1,6 +1,6 @@
-// The command line: ./gradlew :newbury:installDist, then newbury/build/install/isee/bin/isee
+// The command line: ./gradlew :newbury:installDist, then newbury/build/install/nmode/bin/nmode
 plugins {
-    id("isee.java-module")
+    id("nmode.java-module")
     application
 }
 
@@ -13,9 +13,9 @@ dependencies {
 }
 
 application {
-    applicationName = "isee"
-    mainModule = "isee.newbury"
-    mainClass = "isee.newbury.Main"
+    applicationName = "nmode"
+    mainModule = "nmode.newbury"
+    mainClass = "nmode.newbury.Main"
 }
 
 tasks.test {

@@ -1,6 +1,6 @@
 // The evolution: mutation, selection, evaluation on all cores, run folders.
 plugins {
-    id("isee.java-module")
+    id("nmode.java-module")
 }
 
 dependencies {

@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ISEE-${{ matrix.os }}
+          name: NMODE-${{ matrix.os }}
           path: installer/build/installer/
 
       - name: Upload test reports

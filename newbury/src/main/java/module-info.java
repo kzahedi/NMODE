@@ -1,8 +1,8 @@
 /** The command line. */
-module isee.newbury {
-  requires isee.cholsey;
-  requires isee.reading;
-  requires isee.donnington;
-  requires isee.wallingford;
-  requires isee.brightwell;
+module nmode.newbury {
+  requires nmode.cholsey;
+  requires nmode.reading;
+  requires nmode.donnington;
+  requires nmode.wallingford;
+  requires nmode.brightwell;
 }

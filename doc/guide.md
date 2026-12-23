@@ -1,6 +1,6 @@
 # User guide
 
-New here? Start with the [tutorial](tutorial.md). This guide explains how ISEE works and what the settings mean.
+New here? Start with the [tutorial](tutorial.md). This guide explains how NMODE works and what the settings mean.
 
 ## The network
 
@@ -17,7 +17,7 @@ output         = tanh(activation)      or  sigmoid(activation)
 - Any connection is allowed, also from a neuron to itself. These loops are the memory of the network.
 - **Decay** (also called kappa) is 0 at first. With 0.9 a neuron forgets slowly.
 
-**Dynamic synapses** have no fixed weight. Their strength comes from a transmitter level of the source and a receptor level of the target, which a learning rule changes while the network runs. The rules of the original ISEE are lost; only the empty rule comes with it. A new rule is a small Java class, see `isee.cholsey.LearningRule`.
+**Dynamic synapses** have no fixed weight. Their strength comes from a transmitter level of the source and a receptor level of the target, which a learning rule changes while the network runs. The rules of the original ISEE are lost; only the empty rule comes with it. A new rule is a small Java class, see `nmode.cholsey.LearningRule`.
 
 ## The evolution
 
@@ -40,11 +40,11 @@ What to change first:
 | `populationSize` | More variety per generation. The number of networks varies around it, because parents stay. |
 | `sameStarts` | On: everyone in a generation gets the same starts, so the comparison is fair. |
 
-`isee settings` lists all of them with their standard values. The examples in `examples/` have settings that work well for the poles.
+`nmode settings` lists all of them with their standard values. The examples in `examples/` have settings that work well for the poles.
 
 ## The window
 
-`./gradlew :windsor:run` starts it. It keeps its runs in the folder `ISEE` in your home folder.
+`./gradlew :windsor:run` starts it. It keeps its runs in the folder `NMODE` in your home folder.
 
 **Evolve.** "New experiment" offers the settings of the examples, or choose a task yourself. While it runs, each dot in the plot is one network. Click one: the purple line shows its ancestors, and the card at the bottom left shows its network. Settings on the right can be changed during a run; they count from the next generation, and the run folder keeps a record of it. "Open a run" also opens runs from the command line.
 
@@ -74,14 +74,14 @@ Drag a rectangle to zoom in. Click a point to see its values, then "Run it like 
 | `parity` | Say whether the number of active inputs is odd |
 | `yars` | Drive any robot in YARS. Fitness: a weighted sum of its sensors. |
 
-`isee tasks` lists the settings of each task. A new task is a Java class that implements `isee.donnington.Task`.
+`nmode tasks` lists the settings of each task. A new task is a Java class that implements `nmode.donnington.Task`.
 
 About YARS:
 
 - Every try starts in the same way, whatever the seed. More than one try per network brings nothing.
 - The configuration must have exactly one robot, and its controller must be `TCPIP`.
 - If YARS crashes or does not answer, the try is repeated once with a new YARS.
-- If ISEE itself is killed by force (`kill -9`), YARS may stay behind. A normal stop and Ctrl-C end it as well.
+- If NMODE itself is killed by force (`kill -9`), YARS may stay behind. A normal stop and Ctrl-C end it as well.
 
 ### Robots that walk
 
@@ -120,18 +120,18 @@ Trials differ a lot by luck. `trials` with `worstWeight` lets the worst start co
 | `networks.jsonl` | the network of everyone who had children |
 | `best.json` | the fittest network of the latest generation |
 | `checkpoint.json` | where to go on |
-| `lock` | empty; keeps a second ISEE from working on the same run |
+| `lock` | empty; keeps a second NMODE from working on the same run |
 
 - The same `config.json` gives the same files, byte for byte, on any number of processors. This does not hold between different kinds of processors, because `sin` and `exp` can differ in the last digit.
-- `isee run new-folder --config old-folder/config.json` repeats a run.
-- `isee extract <folder> --id <n> --to network.json` gets any network of the run, also one that had no children.
-- `best.json` follows the latest generation. The best network of a lucky generation is not always the most reliable one, so test it: `isee replay <folder> --trials 100 --seed 1000`.
+- `nmode run new-folder --config old-folder/config.json` repeats a run.
+- `nmode extract <folder> --id <n> --to network.json` gets any network of the run, also one that had no children.
+- `best.json` follows the latest generation. The best network of a lucky generation is not always the most reliable one, so test it: `nmode replay <folder> --trials 100 --seed 1000`.
 
 ## Old files
 
-`isee convert old.xml new.json` reads a network of the original ISEE. `isee extract evolution.xml` lists what is in an old evolution file, and takes networks out of it. Negative decays and some levels were never written by the old program, so they cannot come back.
+`nmode convert old.xml new.json` reads a network of the original ISEE. `nmode extract evolution.xml` lists what is in an old evolution file, and takes networks out of it. Negative decays and some levels were never written by the old program, so they cannot come back.
 
-Networks are written as `.json`, as `.gml` for drawing programs and as `.c`. The C file has no dependencies and computes the same as ISEE.
+Networks are written as `.json`, as `.gml` for drawing programs and as `.c`. The C file has no dependencies and computes the same as NMODE.
 
 ## Differences from the original
 

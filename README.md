@@ -1,10 +1,10 @@
-# ISEE
+# NMODE
 
-ISEE (Integrated Structure Evolution Environment) evolves recurrent neural networks that control simulated robots. It changes both the structure and the weights of the networks, shows how a network behaves while it runs, and has tools to analyse its dynamics.
+NMODE (Neuro-Module Evolution) evolves recurrent neural networks that control simulated robots. It changes both the structure and the weights of the networks, shows how a network behaves while it runs, and has tools to analyse its dynamics.
 
 Networks stay small enough to understand. One evolved example balances a pole of three segments, without knowing any speeds, with a single hidden neuron.
 
-ISEE was written from 2002 to 2008 and rebuilt from the ground up in December 2026. The new version is checked against the original.
+NMODE continues two programs. ISEE (Integrated Structure Evolution Environment, 2002 to 2008) evolved structure and weights at the same time; this program was rebuilt from it in December 2026 and is checked against it. The first NMODE (2015 to 2017, [arXiv 1701.05121](https://arxiv.org/abs/1701.05121)) divided networks into modules.
 
 ## Start
 
@@ -20,8 +20,8 @@ The command line:
 
 ```
 ./gradlew :newbury:installDist
-newbury/build/install/isee/bin/isee run my-pole --config examples/pole-1.json --target 98.5
-newbury/build/install/isee/bin/isee help
+newbury/build/install/nmode/bin/nmode run my-pole --config examples/pole-1.json --target 98.5
+newbury/build/install/nmode/bin/nmode help
 ```
 
 Both write the same run folders, so a run that was started in one can go on in the other.
@@ -31,7 +31,7 @@ Both write the same run folders, so a run that was started in one can go on in t
 
 ## Install
 
-`./gradlew :installer:installer` makes a `.dmg` on macOS and a `.deb` on Linux (needs `fakeroot`), with Java inside. `./gradlew :installer:image` makes the program in a folder. The package has the window (`ISEE`) and the command line (`isee-cli`). It is not signed, so macOS asks before the first start.
+`./gradlew :installer:installer` makes a `.dmg` on macOS and a `.deb` on Linux (needs `fakeroot`), with Java inside. `./gradlew :installer:image` makes the program in a folder. The package has the window (`NMODE`) and the command line (`nmode-cli`). It is not signed, so macOS asks before the first start.
 
 ## Modules
 
@@ -64,6 +64,6 @@ The original code is in the history of this repository, last in the commit with 
 
 ## Licence and authors
 
-ISEE is free software under the GNU General Public License, version 2 or later. See [COPYING](COPYING).
+NMODE is free software under the GNU General Public License, version 2 or later. See [COPYING](COPYING).
 
 The main authors are Keyan Zahedi and Martin Huelse. Bjoern Mahn and Michael Rosemann contributed. See [AUTHORS](AUTHORS).

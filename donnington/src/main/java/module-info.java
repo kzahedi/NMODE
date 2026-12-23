@@ -1,6 +1,6 @@
 /** Runs a network in a simulator: the interface to simulators, the built-in tasks and YARS. */
-module isee.donnington {
-  requires transitive isee.cholsey;
+module nmode.donnington {
+  requires transitive nmode.cholsey;
 
-  exports isee.donnington;
+  exports nmode.donnington;
 }

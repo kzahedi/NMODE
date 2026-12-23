@@ -1,9 +1,9 @@
 /** The evolution: mutation, selection, evaluation on all cores, run folders. */
-module isee.wallingford {
-  requires transitive isee.cholsey;
-  requires transitive isee.donnington;
-  requires isee.reading;
+module nmode.wallingford {
+  requires transitive nmode.cholsey;
+  requires transitive nmode.donnington;
+  requires nmode.reading;
   requires com.fasterxml.jackson.databind;
 
-  exports isee.wallingford;
+  exports nmode.wallingford;
 }

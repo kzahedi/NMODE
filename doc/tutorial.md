@@ -1,13 +1,13 @@
 # Tutorial: from a pole to a robot
 
-You need Java 25. All commands are typed in the folder of ISEE. Your numbers will differ from the ones here only if you use another seed: the same settings and the same seed always give the same networks, on any number of processors.
+You need Java 25. All commands are typed in the folder of NMODE. Your numbers will differ from the ones here only if you use another seed: the same settings and the same seed always give the same networks, on any number of processors.
 
 Build the command line once:
 
 ```
 ./gradlew :newbury:installDist
-alias isee=$PWD/newbury/build/install/isee/bin/isee
-isee help
+alias nmode=$PWD/newbury/build/install/nmode/bin/nmode
+nmode help
 ```
 
 Everything up to step 4 also works in the window: `./gradlew :windsor:run`, then "New experiment". The [user guide](guide.md#the-window) explains it.
@@ -17,7 +17,7 @@ Everything up to step 4 also works in the window: `./gradlew :windsor:run`, then
 A cart stands on a track of 4.8 m. A pole of 1 m stands on it and wants to fall. The network sees where the cart is, how far the pole leans and how fast both change. It pushes the cart with up to 10 N to the left or right.
 
 ```
-isee run my-pole --config examples/pole-1.json --target 98.5
+nmode run my-pole --config examples/pole-1.json --target 98.5
 ```
 
 Each line is a generation. Fitness is counted in points: 100 is a pole that stands perfectly upright in the middle for the whole ten seconds. A pole that falls ends the try at once. The run stops at 98.5 points, usually after 2 to 12 generations.
@@ -25,13 +25,13 @@ Each line is a generation. Fitness is counted in points: 100 is a pole that stan
 The folder `my-pole` now has everything about the run. Try the best network on starts that it has never seen:
 
 ```
-isee replay my-pole --trials 20 --seed 1000
+nmode replay my-pole --trials 20 --seed 1000
 ```
 
 1000 steps means that the pole did not fall. Look at the network itself:
 
 ```
-isee show my-pole/best.json
+nmode show my-pole/best.json
 ```
 
 Often one or two synapses do most of the work: the lean of the pole goes to the output with a large weight. The cart follows the pole.
@@ -41,8 +41,8 @@ Often one or two synapses do most of the work: the lean of the pole goes to the 
 Without speeds, one look is not enough. The same lean can mean "falling" or "getting up". The network needs a memory, and that means feedback: synapses that lead back to where they came from.
 
 ```
-isee run no-speeds --config examples/pole-1-no-speeds.json --seed 4 --target 98.5
-isee show no-speeds/best.json
+nmode run no-speeds --config examples/pole-1-no-speeds.json --seed 4 --target 98.5
+nmode show no-speeds/best.json
 ```
 
 This run stops in generation 37. In the list, look for synapses from a neuron to itself, or from the output to a hidden neuron. They keep the memory.
@@ -52,9 +52,9 @@ This run stops in generation 37. In the list, look for synapses from a neuron to
 Now the pole has hinges, like a chain standing on its end. Its length and weight stay the same.
 
 ```
-isee run two   --config examples/pole-2.json --target 98.5
-isee run two-b --config examples/pole-2-no-speeds.json --target 98.5
-isee run three --config examples/pole-3.json --target 96.5
+nmode run two   --config examples/pole-2.json --target 98.5
+nmode run two-b --config examples/pole-2-no-speeds.json --target 98.5
+nmode run three --config examples/pole-3.json --target 96.5
 ```
 
 What to expect, from ten runs each with seeds 1 to 10, on one processor core of an Apple M4:
@@ -72,7 +72,7 @@ The last column matters. A network can reach the goal because its start was easy
 **Three segments without speeds** are at the edge. The settings in `examples/pole-3-no-speeds.json` needed many generations: after nine minutes on two threads, the most reliable network of the run kept the pole up for ten seconds in 885 of 1000 new starts. It has a single hidden neuron. It hardly watches the position, so the cart sooner or later reaches the end of the track: only 2 of 200 starts lasted a minute. Try it:
 
 ```
-isee replay examples/networks/pole-3-no-speeds.json --task pole --set segments=3 \
+nmode replay examples/networks/pole-3-no-speeds.json --task pole --set segments=3 \
   --set speeds=false --set startAngle=0.5 --set startPosition=0.2 --trials 20
 ```
 
@@ -83,16 +83,16 @@ Three segments start with at most 0.5 degrees. From 2 degrees, even a controller
 Everything here writes tables that any program can plot.
 
 ```
-isee analyse transient    no-speeds/best.json --inputs 0,0.5 --steps 30
-isee analyse bifurcation  no-speeds/best.json --vary input1=-1:1 --to bifurcation.csv
-isee analyse centrality   no-speeds/best.json
+nmode analyse transient    no-speeds/best.json --inputs 0,0.5 --steps 30
+nmode analyse bifurcation  no-speeds/best.json --vary input1=-1:1 --to bifurcation.csv
+nmode analyse centrality   no-speeds/best.json
 ```
 
 The bifurcation table holds the outputs for each lean of the pole, after the network has settled. More than one value for the same lean means that the network oscillates there.
 
 ## 5. Drive a robot
 
-For real robots ISEE uses the simulator [YARS](https://github.com/kzahedi/YARS). Build it without its window:
+For real robots NMODE uses the simulator [YARS](https://github.com/kzahedi/YARS). Build it without its window:
 
 ```
 git clone https://github.com/kzahedi/YARS.git
@@ -105,7 +105,7 @@ cmake --build YARS/build -j
 The vehicle has two wheels and six distance sensors. YARS knows no fitness, so you say which sensors count. Here a point is a step at full speed forwards:
 
 ```
-isee run vehicle --task yars \
+nmode run vehicle --task yars \
   --set executable=YARS/build/bin/yars \
   --set configuration=YARS/xml/braitenberg_controller_tcpip.json \
   --set steps=300 \
@@ -114,7 +114,7 @@ isee run vehicle --task yars \
   --set populationSize=20 --set neuronCost=0.01 --set synapseCost=0.01 \
   --set selectionStrength=2 --set weightStep=0.6 --set lostSynapse=0.1 \
   --generations 40 --threads 3
-isee replay vehicle --trials 1 --trace vehicle.csv
+nmode replay vehicle --trials 1 --trace vehicle.csv
 ```
 
 Each thread starts its own YARS. The vehicle learns to drive forwards within a few generations.
@@ -124,7 +124,7 @@ Each thread starts its own YARS. The vehicle learns to drive forwards within a f
 The hexapod has twelve motors. Copy `examples/yars/hexapod_tcpip.json` to `YARS/xml/`. Then watch what an evolved network does:
 
 ```
-isee replay examples/networks/hexapod.json --task yars \
+nmode replay examples/networks/hexapod.json --task yars \
   --set executable=YARS/build/bin/yars \
   --set configuration=YARS/xml/hexapod_tcpip.json \
   --set steps=150 --set "reward=main body velocity 1: 1" \
@@ -134,7 +134,7 @@ isee replay examples/networks/hexapod.json --task yars \
 In 15 seconds it ends up 7 to 11 m from where it started, depending on the random activity of the network at the start (`--seed`). In `hexapod.csv` all joints swing in the same rhythm. Nobody asked for a rhythm; only speed counted. It walks in a curve for the same reason. This is how it was evolved, in about seven minutes with four threads:
 
 ```
-isee run hexapod --task yars \
+nmode run hexapod --task yars \
   --set executable=YARS/build/bin/yars \
   --set configuration=YARS/xml/hexapod_tcpip.json \
   --set steps=150 --set "reward=main body velocity 1: 1" \
@@ -146,7 +146,7 @@ isee run hexapod --task yars \
 
 ## 6. Change something
 
-`isee tasks` and `isee settings` list everything that can be set. A run can be stopped at any time with Ctrl-C and goes on with `isee resume my-pole`. It then gives exactly the result it would have given without the break.
+`nmode tasks` and `nmode settings` list everything that can be set. A run can be stopped at any time with Ctrl-C and goes on with `nmode resume my-pole`. It then gives exactly the result it would have given without the break.
 
 Good first questions:
 

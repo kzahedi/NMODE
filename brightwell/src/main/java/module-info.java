@@ -1,6 +1,6 @@
 /** Analysis of the dynamics of a network: bifurcation, basins, return maps, transients, centrality. */
-module isee.brightwell {
-  requires transitive isee.cholsey;
+module nmode.brightwell {
+  requires transitive nmode.cholsey;
 
-  exports isee.brightwell;
+  exports nmode.brightwell;
 }

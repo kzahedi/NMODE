@@ -1,5 +1,5 @@
 // The program with its own Java, for people who have none.
-//   ./gradlew :installer:image      a folder (Linux) or ISEE.app (macOS) that runs as it is
+//   ./gradlew :installer:image      a folder (Linux) or NMODE.app (macOS) that runs as it is
 //   ./gradlew :installer:installer  .dmg on macOS, .deb on Linux (needs fakeroot)
 // Both only for the kind of computer they are built on.
 plugins {
@@ -25,10 +25,10 @@ val jars = tasks.register<Sync>("jars") {
     into(layout.buildDirectory.dir("jars"))
 }
 
-// The second program in the package. Not "isee", because macOS takes that and "ISEE" for the same name.
+// The second program in the package. Not "nmode", because macOS takes that and "NMODE" for the same name.
 val secondProgram = tasks.register<WriteProperties>("secondProgram") {
-    destinationFile = layout.buildDirectory.file("isee-cli.properties")
-    property("module", "isee.newbury/isee.newbury.Main")
+    destinationFile = layout.buildDirectory.file("nmode-cli.properties")
+    property("module", "nmode.newbury/nmode.newbury.Main")
     property("win-console", "true")
     property("java-options", "-Dfile.encoding=UTF-8")
 }
@@ -55,14 +55,14 @@ fun packageTask(name: String, about: String, type: String, vararg more: String) 
         doFirst { executable = program.get() }
         args(
             "--type", type,
-            "--name", "ISEE",
+            "--name", "NMODE",
             "--app-version", "2.0.0",
             "--description", "Evolves neural networks that control simulated robots",
             "--module-path", layout.buildDirectory.dir("jars").get().asFile.path,
-            "--module", "isee.windsor/isee.windsor.Windsor",
-            "--add-modules", "isee.newbury",
+            "--module", "nmode.windsor/nmode.windsor.Windsor",
+            "--add-modules", "nmode.newbury",
             "--java-options", "--enable-native-access=javafx.graphics",
-            "--add-launcher", "isee-cli=" + layout.buildDirectory.file("isee-cli.properties").get().asFile.path,
+            "--add-launcher", "nmode-cli=" + layout.buildDirectory.file("nmode-cli.properties").get().asFile.path,
             "--dest", old.path,
             *more,
         )
