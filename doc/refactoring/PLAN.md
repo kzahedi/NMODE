@@ -55,23 +55,48 @@ How they work together: EvoSun sends each network as XML over TCP to Hinton. Hin
 
 ### Bugs found
 
-"Measured" = reproduced by running the old code. "Read" = seen in the code, not run.
+"Measured" = shown by running the old code; there is a test for each in `legacy/test/reference`. "Read" = only seen in the code. "Default" = happens in a new EvoSun run with the built-in settings (not with the parameter files in `xml/config/EvoSun`).
+
+**Evolution, Hinton and the pole demo**
+
+| # | Bug | Where | Evidence | Default |
+|---|---|---|---|---|
+| 1 | If all fitness values are equal, every birth rate becomes NaN: 51 individuals shrink to 1, or to 0 without a saved best. A single NaN fitness has the same effect. | `Population.java:1160` | measured | no, the built-in costs hide it; the shipped parameter files have no costs |
+| 2 | A negative decay (kappa) is not written to XML, so Hinton scores another network than the one that evolved. | `Neuron.java:883` | measured | no, kappa mutation is off |
+| 3 | `tanh` returns NaN for large activation (800). | `Functions.java:48` | measured | not checked |
+| 4 | The tanh derivative uses `tan`: -0.186 instead of 0.420 at x = 1. Only Brightwell's Liapunov tool uses it. | `Functions.java:58` | measured | not in evolution |
+| 5 | Runs cannot be repeated: six random generators start from the clock. | `Evolution.java:80`, `:101`, `Gauss.java:53`, `SRNVariation.java:48`, `Net.java:80`, `Pole.java:129` | measured | yes |
+| 6 | The pole demo's force cost uses only the last step. | `Pole.java:421` | measured | yes, at most 0.001 of about 100 points |
+| 7 | The pole demo's friction is wrong: 1/20 of the intended force on the cart, and the wrong sign at the pole. | `Pole.java:507`, `:526` | measured | yes, small effect |
+| 8 | `connected` is never reset, so isolated new neurons are kept after a connected one. | `EvoObject.java:828` | measured | no effect: the next step removes them |
+| 9 | Dale's rule does nothing, and all new dynamic synapses are inhibitory. | `SRNVariation.java:100` | measured | no, only with dynamic synapses |
+| 10 | Not a bug. The second fitness call is inside a comment; the first version of this list was wrong. | `Processor.java:189` | refuted | - |
+| 11 | "Best so far" in Hinton is read after the reset. The reported fitness is right. | `Processor.java:342` | measured | yes, no effect on fitness |
+| 12 | No reader of evolution files knows kappa, so all kappa values are lost. | `EvoTaskXMLHandler.java:347`, `EvolutionSaxHandler.java:279`, `EvolutionSaxHandlerThread.java:303` | measured | no, kappa mutation is off |
+| 13 | Neurons are deleted last, which leaves isolated neurons behind. They still cost fitness. 2.4% of offspring. | `EvoObject.java:1046`, `Population.java:994` | measured | yes |
+| 14 | A negative bias that would pass its limit jumps to the positive limit. | `EvoObject.java:433` | measured | possible, not seen in 200 generations |
+| 15 | Hinton takes the warm-up out of the test steps; the pole demo adds it. | `EvoSunCom.java:167` | measured | no, warm-up is 0 |
+| 16 | Learning parameters are one value for the whole program, so offspring do not inherit them. | `SRNVariation.java:314` | measured | no, only with dynamic synapses |
+| 17 | The monitor shows mean and spread of the survivors, not of everyone evaluated. | `Evolution.java:321` | measured | yes, display only |
+
+**Learning rules, files and exports**
 
 | # | Bug | Where | Evidence |
 |---|---|---|---|
-| 1 | If all fitness values are equal, the spread is 0 and every birth rate becomes NaN. 51 individuals shrink to 1 (default) or to 0. | `Population.java:1178`, `:1643` | measured |
-| 2 | A negative decay (kappa) is never written to XML, so it is lost when saving and when sending to Hinton. The network that is scored is not the one that was evolved. | `Neuron.java:883` | measured |
-| 3 | `tanh` returns NaN for large activation (at 800). | `Functions.java:48` | measured |
-| 4 | The tanh derivative uses `tan` instead of `tanh`: -0.186 instead of 0.420 at x = 1. | `Functions.java:58` | measured |
-| 5 | Runs cannot be repeated: at least five random generators start from the clock. | `Gauss.java:53`, `Evolution.java:80`, `:101`, `Net.java:80`, `SRNVariation.java:48` | read |
-| 6 | The pole demo's force cost uses only the last step, because the sum is outside the loop. | `Pole.java:421` | read |
-| 7 | The pole demo's friction terms differ from the formula in the comment above them. The coefficients are tiny, so the effect should be small. | `Pole.java:507`, `:526` | read |
-| 8 | After one new neuron gets a connection, later isolated ones in the same step are kept (`connected` is never reset). | `EvoObject.java:828` | read |
-| 9 | Dale's-law insertion can be selected but does nothing for synapses: the code is commented out. | `SRNVariation.java:100` | read |
-| 10 | Fitness is calculated twice per step after warm-up. | `Processor.java:192`, `:283` | read |
-| 11 | The "best so far" fitness in Hinton is read after the reset, so it is always 0. | `Processor.java:342` | read |
+| 18 | EvoSun selects the empty rule by itself when a synapse mode is set. Dynamic networks then lose all weights after one step. | `Population.java:2679` | measured |
+| 19 | The rule stays from the last file that named one, so results depend on the reading order. An unknown rule is ignored or crashes. | `XMLHandler.java:308`, `LearningRuleClassLoader.java:122` | measured |
+| 20 | Selecting a rule after a network exists crashes the next step. | `Neuron.java:240` | measured |
+| 21 | Transmitter and receptor are saved only if both are above 0. | `Neuron.java:868` | measured |
+| 22 | Hinton does not get my, ny and Dale mode. Continuing an evolution also loses the rule. | `XMLHandler.java:407`, `EvolutionSaxHandler.java:202` | measured |
+| 23 | If the neurons in a file are not sorted by type, synapses attach to the wrong neurons. The same happens in a copy after the editor changed a type. | `Net.addNeuron`, `Net.java:799` | measured |
+| 24 | Evolution files without `SynapseType` crash the reader, although the grammar calls it optional. | `EvoTaskXMLHandler.java:396` | measured |
+| 25 | The bias of a read buffer counts twice. | `Neuron.java:271` | measured |
+| 26 | Undo in the editor turns excitatory synapses into inhibitory ones and loses my. | `Net.java:825` | measured |
+| 27 | The exported C code does not compile and computes something else: no kappa, no input bias, a steeper sigmoid, a transfer function on read buffers. | `NetConverter.java:330`, `:558`, `:623` | measured |
+| 28 | GML has edges to read buffers, but no node for them. | `NetConverter.java:921` | measured |
+| 29 | Hinton and Brightwell quit at start on macOS, because they ask for the Windows look. A stand-in in `legacy/shims` works around it. | `HintonMain.java:175`, `BrightwellMain.java:97` | measured |
 
-Bugs 1, 2, 5 and 8 affect results. Whether old results depended on them is a scientific question, so each fix is a separate, documented change.
+With the built-in settings, 5 and 13 affect evolution, 17 the displayed curves, and 6 and 7 the pole demo slightly. Bug 1 can occur with the shipped parameter files. Whether old results depended on a bug is a scientific question, so each fix is a separate, documented change.
 
 ### Measured baseline
 
@@ -212,12 +237,15 @@ Each phase ends with something that works. The next one starts after your OK.
 - *Done when*, for 1,000 random networks (tanh and sigmoid, conventional and dynamic synapses, both synapse types):
   1. running freely for 10,000 steps beside the old code, all activations and outputs are bit-identical. This needs the old formulas and the old order: kappa * activation + bias, then the synapses in stored order.
   2. every step in `reference/`, started from the recorded state, is within 1e-12 * max(1, |value|).
+- The new files keep everything a network has (bugs 2, 12, 21, 22). The reader for old files attaches synapses by the order in the file, before sorting by type (bug 23).
+- The only learning rule in the repository is the empty template. The rule interface is checked with a test rule until the original rules are found.
+- The new C export computes the same as the network (bug 27).
 - Bugs 2 and 3 have their own tests. Bug 3 can be fixed and stay bit-identical: return 1 or -1 for |x| > 20 and keep the old formula below.
 - Why not "within 1e-12 over 10,000 steps", as planned at first: measured with another order or formula, 17 to 79 of 1,000 networks with changing inputs drift apart further than that, although each single step is right.
 
 **Phase 2: evolution without a UI**
 - `wallingford`, `donnington` with the segmented pole balancer and parity, `newbury`.
-- Bugs 1, 5 and 8 fixed. A `legacy` switch keeps the old behaviour of 1 and 8 for comparison.
+- Bugs 1, 5, 8, 13, 14 and 17 fixed. A `legacy` switch keeps the old behaviour of 1, 8, 13 and 14 for comparison.
 - *Done when* the same seed gives identical files on 1 and on all cores; with the `legacy` switch, 30 runs match the baseline curve statistically; speed per core is at least that of the old code.
 - *Pole balancer done when* energy stays constant without friction and motor force; 1 segment gives the textbook cart-pole motion; evolution solves 1 segment without speeds and 2 segments. The result for 3 segments is reported either way.
 
@@ -266,4 +294,5 @@ Order: engine first, as listed. Phases 3, 4 and 5 depend on 2 but not on each ot
 
 Still open:
 - Real evolution files from the archive, for testing the old XML reader (needed in phase 1).
+- The original learning rules, the ones that use alpha, beta, gamma and delta. They are not in the repository (needed in phase 1).
 - Whether to add 2 segments without speeds: decide after the phase 2 results.
