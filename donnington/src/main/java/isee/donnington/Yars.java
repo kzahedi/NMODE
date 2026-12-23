@@ -1,0 +1,254 @@
+package isee.donnington;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * A robot in the simulator YARS. Every instance starts its own YARS, so several can run at the same time; each YARS
+ * looks for a free port itself. The configuration file must have exactly one robot with the controller "TCPIP".
+ *
+ * <p>YARS knows no fitness, so the reward is a weighted sum of sensors, for example the speeds of the wheels. It cannot
+ * take a random start either: every trial starts in the same way, whatever the seed.
+ *
+ * <p>If YARS crashes or does not answer in time, {@link #step} throws a {@link YarsException} and the next
+ * {@link #reset} starts a new process.
+ */
+public final class Yars implements Environment {
+  /** YARS leaves two files open at every reset. With the usual limit of 256 files it ends at the 126th. */
+  private static final int MAX_RESETS = 100;
+
+  static final List<Parameter> PARAMETERS =
+      List.of(
+          Parameter.file("executable", "The program yars, usually build/bin/yars", ""),
+          Parameter.file("configuration", "The YARS file with the robot; its controller must be TCPIP", ""),
+          Parameter.whole("steps", "Duration in steps of the controller", 1, 1_000_000, 600),
+          Parameter.text("inputs", "Sensors that the network gets, separated by commas; empty means all", ""),
+          Parameter.text("reward", "Points per step: \"sensor: weight, sensor: weight\"; empty means none", ""),
+          Parameter.onOff("window", "Show the window of YARS", false),
+          Parameter.number("timeout", "Longest wait for an answer in s", 0.1, 600, 20));
+
+  private final Path executable;
+  private final Path configuration;
+  private final int maxSteps;
+  private final boolean window;
+  private final Duration timeout;
+
+  private final Spec spec;
+  private final int actuators;
+  private final int[] inputs;
+  private final double[] weights;
+
+  private YarsProcess process;
+  private YarsClient client;
+  private YarsClient.Robot robot;
+  private int resets;
+  private int steps;
+  private boolean finished = true;
+  private boolean closed;
+
+  /** Starts YARS, because only YARS knows the sensors and motors of the robot. */
+  public Yars(Values values) {
+    executable = file(values, "executable");
+    if (!Files.isExecutable(executable)) {
+      throw new IllegalArgumentException("executable is not a program: " + executable);
+    }
+    configuration = file(values, "configuration");
+    maxSteps = values.whole("steps");
+    window = values.on("window");
+    timeout = Duration.ofMillis(Math.round(1000 * values.number("timeout")));
+    try {
+      start();
+    } catch (IOException e) {
+      throw failure(e);
+    }
+    try {
+      List<String> names = robot.sensors().stream().map(Channel::name).toList();
+      inputs = inputs(values.text("inputs"), names);
+      weights = weights(values.text("reward"), names);
+    } catch (IllegalArgumentException e) {
+      close();
+      throw e;
+    }
+    spec = new Spec(Arrays.stream(inputs).mapToObj(robot.sensors()::get).toList(), robot.actuators());
+    actuators = robot.actuators().size();
+  }
+
+  private static Path file(Values values, String name) {
+    String text = values.text(name);
+    Path file = Path.of(text).toAbsolutePath();
+    if (text.isBlank() || !Files.isRegularFile(file)) {
+      throw new IllegalArgumentException("%s: no file \"%s\"".formatted(name, text));
+    }
+    return file;
+  }
+
+  private static int[] inputs(String text, List<String> names) {
+    if (text.isBlank()) {
+      int[] all = new int[names.size()];
+      Arrays.setAll(all, i -> i);
+      return all;
+    }
+    return Arrays.stream(text.split(",")).mapToInt(name -> index("inputs", name, names)).toArray();
+  }
+
+  private static double[] weights(String text, List<String> names) {
+    double[] weights = new double[names.size()];
+    if (text.isBlank()) {
+      return weights;
+    }
+    for (String part : text.split(",")) {
+      int colon = part.lastIndexOf(':');
+      try {
+        weights[index("reward", part.substring(0, Math.max(colon, 0)), names)] +=
+            Double.parseDouble(part.substring(colon + 1));
+      } catch (NumberFormatException e) {
+        throw new IllegalArgumentException("reward: \"%s\" has no weight".formatted(part.strip()), e);
+      }
+    }
+    return weights;
+  }
+
+  private static int index(String setting, String name, List<String> names) {
+    int index = names.indexOf(name.strip());
+    if (index < 0) {
+      throw new IllegalArgumentException(
+          "%s: the robot has no sensor \"%s\". Known: %s".formatted(setting, name.strip(), names));
+    }
+    return index;
+  }
+
+  @Override
+  public Spec spec() {
+    return spec;
+  }
+
+  private void start() throws IOException {
+    process = new YarsProcess(executable, configuration, window);
+    resets = 0;
+    client = new YarsClient(process.nextPort(timeout), timeout);
+    robot = client.robot();
+  }
+
+  /** Every trial begins with a reset, also the first, because YARS starts slightly differently without one. */
+  @Override
+  public double[] reset(long seed) {
+    if (closed) {
+      throw new IllegalStateException("Closed");
+    }
+    finished = true;
+    if (process != null && resets < MAX_RESETS) {
+      try {
+        return begin();
+      } catch (IOException e) {
+        // YARS has ended since the last trial. Nothing is lost, so try again with a new one.
+        kill();
+      }
+    }
+    try {
+      stop();
+      start();
+      return begin();
+    } catch (IOException e) {
+      throw failure(e);
+    }
+  }
+
+  private double[] begin() throws IOException {
+    client.reset(actuators);
+    resets++;
+    int port = process.nextPort(timeout);
+    client.close();
+    client = new YarsClient(port, timeout);
+    double[] sensors = client.sensors();
+    steps = 0;
+    finished = false;
+    return selected(sensors);
+  }
+
+  @Override
+  public Step step(double[] motors) {
+    if (finished) {
+      throw new IllegalStateException("Finished; reset first");
+    }
+    double[] values = motors.clone();
+    for (int i = 0; i < values.length; i++) {
+      // Not a number would break the physics.
+      values[i] = Double.isNaN(values[i]) ? 0 : values[i];
+    }
+    double[] sensors;
+    try {
+      sensors = client.step(values);
+      if (sensors.length != weights.length) {
+        throw new IOException("Expected %d sensor values, not %d".formatted(weights.length, sensors.length));
+      }
+    } catch (IOException e) {
+      finished = true;
+      throw failure(e);
+    }
+    steps++;
+    double reward = 0;
+    for (int i = 0; i < weights.length; i++) {
+      reward += weights[i] * sensors[i];
+    }
+    boolean broken = !Arrays.stream(sensors).allMatch(Double::isFinite);
+    finished = broken || steps == maxSteps;
+    return new Step(selected(sensors), broken ? 0 : reward, finished);
+  }
+
+  private double[] selected(double[] sensors) {
+    double[] selected = new double[inputs.length];
+    for (int i = 0; i < inputs.length; i++) {
+      selected[i] = sensors[inputs[i]];
+    }
+    return selected;
+  }
+
+  private YarsException failure(IOException e) {
+    String lines = process == null ? "" : process.lastLines();
+    kill();
+    String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    return new YarsException(
+        "YARS failed: " + reason + (lines.isEmpty() ? "" : "\nIts last output:\n" + lines), e);
+  }
+
+  /** Without waiting: a YARS that has failed does not end by itself. */
+  private void kill() {
+    if (client != null) {
+      client.close();
+      client = null;
+    }
+    if (process != null) {
+      process.kill();
+      process = null;
+    }
+  }
+
+  private void stop() {
+    if (process == null) {
+      return;
+    }
+    try {
+      client.quit();
+      process.close();
+    } catch (IOException e) {
+      // It has already ended.
+    }
+    kill();
+  }
+
+  /** The process number of YARS, 0 if none is running. */
+  long pid() {
+    return process == null ? 0 : process.pid();
+  }
+
+  @Override
+  public void close() {
+    closed = true;
+    finished = true;
+    stop();
+  }
+}

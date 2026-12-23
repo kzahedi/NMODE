@@ -18,7 +18,8 @@ public final class Tasks {
               OldPole.PARAMETERS,
               OldPole::new),
           new BuiltIn(
-              "parity", "Say whether an odd number of inputs is on", Parity.PARAMETERS, Parity::new));
+              "parity", "Say whether an odd number of inputs is on", Parity.PARAMETERS, Parity::new),
+          new BuiltIn("yars", "A robot in the simulator YARS", Yars.PARAMETERS, Yars::new));
 
   private Tasks() {}
 
