@@ -1,7 +1,9 @@
 package isee.donnington;
 
 import isee.cholsey.Network;
+import isee.cholsey.NeuronType;
 import isee.cholsey.Transfer;
+import java.util.SplittableRandom;
 
 /**
  * One network in one simulator, from the start to the end of the task. Maps sensors to -1..1 and the outputs of the
@@ -23,6 +25,15 @@ public final class Trial {
 
   /** Resets both. The seed decides on the start of the simulator. */
   public Trial(Network network, Environment environment, long seed) {
+    this(network, environment, seed, false);
+  }
+
+  /**
+   * Resets both. The seed decides on the start of the simulator and, if {@code randomActivity} is on, of the network:
+   * then every neuron except the inputs starts with a random activation, and output and hidden neurons also with random
+   * levels, as in the original ISEE.
+   */
+  public Trial(Network network, Environment environment, long seed, boolean randomActivity) {
     this.network = network;
     this.environment = environment;
     spec = environment.spec();
@@ -36,7 +47,28 @@ public final class Trial {
     outputs = new double[network.outputs()];
     motors = new double[network.outputs()];
     network.reset();
+    if (randomActivity) {
+      // Split, because the simulator may draw its start from a generator with the same seed.
+      randomize(network, new SplittableRandom(seed).split());
+    }
     sensors = environment.reset(seed);
+  }
+
+  /** The ranges and the order of the numbers are those of Net.randomInitActivity in the original ISEE. */
+  private static void randomize(Network network, SplittableRandom random) {
+    for (int i = 0; i < network.size(); i++) {
+      NeuronType type = network.genome().neurons().get(i).type();
+      if (type == NeuronType.INPUT) {
+        continue;
+      }
+      double activation = 2 * random.nextDouble() - 1;
+      double receptor = 0.5 * random.nextDouble();
+      double transmitter = 0.5 * random.nextDouble();
+      network.setActivation(i, activation);
+      if (type != NeuronType.READ_BUFFER) {
+        network.setLevels(i, transmitter, receptor);
+      }
+    }
   }
 
   /** One step of the network, then one of the simulator. */

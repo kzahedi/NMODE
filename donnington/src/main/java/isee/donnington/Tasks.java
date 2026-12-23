@@ -1,10 +1,17 @@
 package isee.donnington;
 
 import java.util.List;
+import java.util.function.Function;
 
 /** The built-in tasks. */
 public final class Tasks {
-  private static final List<Task> ALL = List.of();
+  private static final List<Task> ALL =
+      List.of(
+          new BuiltIn(
+              "pole",
+              "A cart balances a pole of one or more segments",
+              SegmentedPole.PARAMETERS,
+              SegmentedPole::new));
 
   private Tasks() {}
 
@@ -20,5 +27,14 @@ public final class Tasks {
     }
     throw new IllegalArgumentException(
         "Unknown task \"%s\". Known: %s".formatted(name, ALL.stream().map(Task::name).toList()));
+  }
+
+  private record BuiltIn(
+      String name, String description, List<Parameter> parameters, Function<Values, Environment> simulator)
+      implements Task {
+    @Override
+    public Environment create(Values values) {
+      return simulator.apply(values);
+    }
   }
 }
