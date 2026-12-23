@@ -2,6 +2,7 @@ package isee.donnington;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,7 @@ class WalkingTest {
   private static final int STEPS = 100;
 
   private static Walking.Settings settings(double stride, double naturalness, int patience) {
-    return new Walking.Settings(0, 1, 0.5, new int[] {2, 3}, new int[] {4}, stride, naturalness, patience);
+    return new Walking.Settings(0, 1, 0.5, new int[] {2, 3}, new int[] {4}, false, -1, 0, stride, naturalness, patience);
   }
 
   private interface Body {
@@ -53,7 +54,7 @@ class WalkingTest {
   @Test
   void naturalWalkCountsMore() {
     double natural = walk(settings(0, 1, 0), steps(4, 0, 10));
-    assertTrue(natural > 3.5 && natural < 4, "" + natural);
+    assertTrue(natural > 3.3 && natural < 4, "" + natural);
     Body good = steps(4, 0, 10);
     Body lazyFoot = i -> change(good.at(i), 2, 0);
     Body draggedFoot = i -> change(good.at(i), 2, 1);
@@ -85,5 +86,45 @@ class WalkingTest {
       walking.step(new double[] {2, 0, 0, 0, 0});
     }
     assertTrue(walking.stuck());
+  }
+
+  /** Four feet at 2 to 5, body height at 1; no sideways, no joints. */
+  private static double four(double cruise, Body body) {
+    int[] feet = {2, 3, 4, 5};
+    return walk(new Walking.Settings(0, -1, 0, feet, new int[0], true, 1, cruise, 0, 1, 0), body);
+  }
+
+  private static Body gait(double bobbing, int... shift) {
+    return i -> {
+      double[] v = {4.0 * i / STEPS, 1 + bobbing * (i % 2), 0, 0, 0, 0};
+      for (int k = 0; k < 4; k++) {
+        v[2 + k] = (i + shift[k]) / 10 % 2;
+      }
+      return v;
+    };
+  }
+
+  @Test
+  void alternatingNeighboursAndACalmBodyCountMore() {
+    double trot = four(0, gait(0, 0, 10, 10, 0));
+    double pairs = four(0, gait(0, 0, 0, 10, 10));
+    double jump = four(0, gait(0, 0, 0, 0, 0));
+    assertEquals(4, trot, 0.05);
+    assertTrue(trot > pairs && pairs > jump, trot + " " + pairs + " " + jump);
+    assertTrue(four(0, gait(0.02, 0, 10, 10, 0)) < trot - 0.5);
+  }
+
+  @Test
+  void moreThanCruisingSpeedDoesNotCount() {
+    Body trot = gait(0, 0, 10, 10, 0); // 4 m in 2 s
+    assertEquals(four(0, trot), four(2, trot), 1e-9);
+    assertEquals(four(0, trot) / 2, four(1, trot), 1e-9);
+  }
+
+  @Test
+  void alternatingNeedsPairs() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new Walking.Settings(0, -1, 0, new int[] {1, 2, 3}, new int[0], true, -1, 0, 0, 1, 0));
   }
 }

@@ -39,8 +39,11 @@ public final class Yars implements Environment {
           Parameter.text("sideways", "Metres lost for each metre of drift: \"sensor: weight\"", ""),
           Parameter.text("feet", "Contact sensors of the feet, separated by commas", ""),
           Parameter.text("joints", "Angle sensors that should move smoothly, separated by commas", ""),
+          Parameter.onOff("alternate", "Neighbouring legs should alternate; feet are given left, right, from front to back", false),
+          Parameter.text("height", "Sensor with the height of the body in m, which should be steady; empty means off", ""),
+          Parameter.number("cruise", "Speed in m/s from which on more does not count; 0 means no limit", 0, 1000, 0),
           Parameter.number("stride", "The full way counts only from this length of a step on, in m", 0, 1000, 0),
-          Parameter.number("naturalness", "How much the way depends on a natural walk: all feet used, enough support, smooth", 0, 1, 0),
+          Parameter.number("naturalness", "How much the way depends on a natural walk", 0, 1, 0),
           Parameter.whole("patience", "Ends the trial after this many steps without progress; 0 means never", 0, 1_000_000, 0),
           Parameter.onOff("window", "Show the window of YARS", false),
           Parameter.number("timeout", "Longest wait for an answer in s", 0.1, 600, 20));
@@ -128,7 +131,8 @@ public final class Yars implements Environment {
     return new Walking.Settings(
         index("forward", values.text("forward"), names), across, across < 0 ? 0 : sideways[across],
         numbers("feet", values.text("feet"), names), numbers("joints", values.text("joints"), names),
-        values.number("stride"), values.number("naturalness"), values.whole("patience"));
+        values.on("alternate"), values.text("height").isBlank() ? -1 : index("height", values.text("height"), names),
+        values.number("cruise"), values.number("stride"), values.number("naturalness"), values.whole("patience"));
   }
 
   private static int[] numbers(String setting, String text, List<String> names) {

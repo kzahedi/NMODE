@@ -91,13 +91,16 @@ With `forward` set, the task `yars` rewards walking, in metres. All sensors are 
 | `forward` | Position along the track. The way from the start is the basis of the fitness. |
 | `sideways` | `sensor: weight`, metres lost for each metre of drift. |
 | `feet`, `joints` | Contact sensors of the feet and angle sensors of the joints, separated by commas. |
+| `alternate` | Neighbouring legs should alternate. The feet are then given in pairs, left and right, from front to back. |
+| `height` | Sensor with the height of the body, which should be steady. |
+| `cruise` | A comfortable speed in m/s. Going faster earns nothing more, so the evolution works on the walk instead. |
 | `stride` | The full way counts only from this length of a step on. Trembling forward in tiny steps earns little. |
 | `naturalness` | From 0 to 1: how much the way depends on a natural walk. |
 | `patience` | Ends a trial after this many steps without progress. |
 | `penalty`, `tolerance`, `limits` | Points lost per step, from which value on, and when the trial ends. |
 | `reversalPenalty` | Points lost whenever a motor command changes its direction. |
 
-A walk is natural if every foot is on the ground for at least 30% and in the air for at least 20% of the time (the least used foot counts extra), at least half of the feet carry the robot, and the joints move smoothly. No pattern of steps is prescribed. All of this is multiplied with the way, so standing still earns nothing.
+A walk is natural if every foot is on the ground for at least 30% and in the air for at least 20% of the time (the least used foot counts extra), at least half of the feet carry the robot for 80% of the time, and the joints move smoothly. With `alternate`, neighbouring legs should not be in the air together, and with `height` the body should not bob. The mean of these parts is squared. No pattern of steps is prescribed; the tripod of insects is simply one that fulfils all of it. All of this is multiplied with the way, so standing still earns nothing.
 
 Trials differ a lot by luck. `trials` with `worstWeight` lets the worst start count, and `screening` saves time: after the first start only the better half gets the others.
 
