@@ -55,9 +55,6 @@ public final class NetworkJson {
     node.put("learningRule", genome.learningRule());
     ArrayNode properties = node.putArray("properties");
     for (double value : genome.properties()) {
-      if (!Double.isFinite(value)) {
-        throw new IllegalArgumentException("JSON has no way to write the property " + value);
-      }
       properties.add(value);
     }
     ArrayNode neurons = node.putArray("neurons");

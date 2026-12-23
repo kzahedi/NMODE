@@ -124,6 +124,9 @@ class NetworkTest {
         IllegalArgumentException.class,
         () -> Genome.of(Transfer.TANH, List.of(INPUT), List.of(SynapseGene.of(0, 1, 1))));
     assertThrows(IllegalArgumentException.class, () -> INPUT.withBias(Double.NaN));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new Genome(Transfer.TANH, SynapseMode.CONVENTIONAL, null, List.of(Double.NaN), List.of(), List.of()));
   }
 
   private static final class Counter implements LearningRule {

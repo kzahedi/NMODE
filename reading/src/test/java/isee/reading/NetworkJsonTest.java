@@ -179,11 +179,4 @@ class NetworkJsonTest {
     var e = assertThrows(FileFormatException.class, () -> NetworkJson.read(file));
     assertTrue(e.getMessage().contains("UTF-8"), e.getMessage());
   }
-
-  @Test
-  void numbersThatJsonCannotWriteAreRefused() {
-    var genome =
-        new Genome(Transfer.TANH, SynapseMode.CONVENTIONAL, null, List.of(Double.NaN), List.of(), List.of());
-    assertThrows(IllegalArgumentException.class, () -> NetworkJson.toText(genome));
-  }
 }
