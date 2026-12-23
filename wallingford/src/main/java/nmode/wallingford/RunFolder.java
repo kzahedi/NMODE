@@ -317,6 +317,30 @@ public final class RunFolder implements AutoCloseable {
     return body(id).modules();
   }
 
+  /** The plan of the run with the networks of the best individual in the latest generation. */
+  public ModulePlan bestModules() throws IOException {
+    ModulePlan plan = config().network().modules();
+    if (plan == null) {
+      throw new IOException(folder.getFileName() + " has no modules");
+    }
+    var best = new ArrayList<Entry>(List.of());
+    forEachIndividual(
+        e -> {
+          if (best.isEmpty() || e.generation() > best.getFirst().generation()
+              || Double.compare(rank(e), rank(best.getFirst())) > 0) {
+            best.clear();
+            best.add(e);
+          }
+        });
+    return best.isEmpty()
+        ? plan
+        : plan.withStarts(modules(best.getFirst().id()).parts().stream().map(Modules.Part::network).toList());
+  }
+
+  private static double rank(Entry e) {
+    return Double.isFinite(e.fitness()) ? e.fitness() : Double.NEGATIVE_INFINITY;
+  }
+
   private Body body(long id) throws IOException {
     if (id == 0) {
       return first();

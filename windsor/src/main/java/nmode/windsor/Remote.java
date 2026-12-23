@@ -17,6 +17,8 @@ import java.util.function.Consumer;
  *   <li>{@code best}: follows the best individual
  *   <li>{@code pick <id>}: someone in the latest generation
  *   <li>{@code evolve}, {@code run}, {@code analyse}: the view
+ *   <li>{@code settings <file>}: a new experiment with the settings in this config.json
+ *   <li>{@code plan}: opens the plan of the modules in the new experiment
  *   <li>{@code picture <file>}: writes what the window shows as PNG
  * </ul>
  *
@@ -81,6 +83,8 @@ final class Remote {
             session.openPick(mode);
           }
         }
+        case "settings" -> session.like(Path.of(rest));
+        case "plan" -> session.openPlan.run();
         case "picture" -> picture.accept(Path.of(rest));
         default -> throw new IllegalArgumentException("unknown command");
       }

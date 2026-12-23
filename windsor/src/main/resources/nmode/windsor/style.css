@@ -56,6 +56,10 @@
 .runs .toggle-button:hover { -fx-background-color: -ground; }
 .runs .toggle-button:selected { -fx-background-color: -line; -fx-font-family: "Barlow Medium"; }
 
+.designs .toggle-button { -fx-alignment: center-left; -fx-padding: 8 12; }
+.designs .toggle-button:hover { -fx-background-color: -ground; }
+.designs .toggle-button:selected { -fx-background-color: -line; }
+.chip { -fx-padding: 2 8; -fx-font-size: 13px; }
 .text-field { -fx-background-color: -panel; -fx-background-radius: 5; -fx-border-color: -faint; -fx-border-radius: 5; -fx-text-fill: -ink; -fx-prompt-text-fill: -soft; -fx-highlight-fill: -select; -fx-highlight-text-fill: -panel; -fx-padding: 4 8; }
 .text-field:focused { -fx-border-color: -select; }
 .text-field.number { -fx-alignment: center-right; -fx-font-family: "Barlow Medium"; }

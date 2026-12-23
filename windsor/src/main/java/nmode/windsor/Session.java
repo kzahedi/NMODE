@@ -2,11 +2,14 @@ package nmode.windsor;
 
 import nmode.cholsey.Genome;
 import nmode.donnington.Environment;
+import nmode.donnington.Spec;
 import nmode.donnington.Task;
 import nmode.donnington.Tasks;
 import nmode.donnington.Values;
 import nmode.wallingford.Evolution;
+import nmode.wallingford.ModulePlan;
 import nmode.wallingford.RunConfig;
+import nmode.wallingford.RunFolder;
 import nmode.wallingford.RunFolder.Entry;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -70,6 +73,12 @@ final class Session implements AutoCloseable {
   final ObjectProperty<RunItem> item = new SimpleObjectProperty<>();
   /** Whether Evolve shows the form for a new experiment. */
   final BooleanProperty setup = new SimpleBooleanProperty(true);
+  /** Settings that the next experiment should begin with, or null. */
+  final ObjectProperty<RunConfig> template = new SimpleObjectProperty<>();
+  /** Whether the plan of the modules is open. Only while {@link #setup} is on. */
+  final BooleanProperty planning = new SimpleBooleanProperty();
+  /** Opens the plan of the new experiment. */
+  Runnable openPlan = () -> {};
   final ObjectProperty<Pick> pick = new SimpleObjectProperty<>();
   /** The same with its network. It comes a little later, because the network may have to be read. */
   final ObjectProperty<Picked> picked = new SimpleObjectProperty<>();
@@ -127,7 +136,7 @@ final class Session implements AutoCloseable {
   }
 
   /** Does something slow in another thread and goes on with the result in the thread of the window. */
-  private <T> void away(Callable<T> work, Consumer<T> then, Consumer<String> failed) {
+  <T> void away(Callable<T> work, Consumer<T> then, Consumer<String> failed) {
     try {
       files.execute(
           () -> {
@@ -252,6 +261,41 @@ final class Session implements AutoCloseable {
           starting.set(false);
           failed.accept(problem);
         });
+  }
+
+  /** The sensors and motors of a robot. The simulator has to start for that. */
+  void robot(Task task, Values values, Consumer<Spec> then, Consumer<String> failed) {
+    away(
+        () -> {
+          try (Environment environment = task.create(values)) {
+            return environment.spec();
+          }
+        },
+        then, failed);
+  }
+
+  /** The plan of a run with the networks of its best individual. */
+  void modulesOf(Path run, Consumer<ModulePlan> then, Consumer<String> failed) {
+    away(
+        () -> {
+          try (RunFolder folder = RunFolder.open(run, tasks)) {
+            return folder.bestModules();
+          }
+        },
+        then, failed);
+  }
+
+  /** Begins a new experiment with these settings. */
+  void like(RunConfig config) {
+    mode.set(Mode.EVOLVE);
+    setup.set(true);
+    template.set(null); // So that the same one counts again.
+    template.set(config);
+  }
+
+  /** The same with the settings in a file. */
+  void like(Path file) {
+    away(() -> RunFolder.readConfig(Files.readString(file), file.toString(), tasks), this::like, this::say);
   }
 
   /** The selected run if it is open, or null. */

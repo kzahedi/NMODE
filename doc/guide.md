@@ -115,6 +115,8 @@ Trials differ a lot by luck. `trials` with `worstWeight` lets the worst start co
 
 A controller can be divided into modules. A **design** is a small network that evolves once and is built in at one or more **places**, for example one leg on both sides. Modules exchange signals only over **connections**: directly, where each signal has a weight, or through a **coupling**, a design without motors that connects the modules around it.
 
+In the window, choose "Modules" under "New experiment" and open the plan. The program looks at the names of the sensors and motors for left, right, front, centre and rear, and proposes modules: all legs alike, pairs, or all different. Everything can be changed: drag a module to move it, drag from its dot to another one to connect them, and click a sensor or motor to give it to the chosen module or take it out. A design can begin with a network from an earlier run, and it can be kept as it is while the others evolve. The bars compare how many values the evolution has to find with and without modules. A plan is fixed once its run has started; "New run like this" begins a new experiment with the same settings and plan, but without the evolved networks. "Take from a run" on the page of the plan brings those along.
+
 `nmode run <folder> --task yars ... --modules plan.json` starts with a plan. An `.xml` file of the first NMODE works as well; the best individual in it is taken, with its networks. The plan becomes a part of `config.json`, under `network.modules`. Every motor must be in exactly one module. A sensor in no module is not used.
 
 Modules need conventional synapses without a learning rule, and cannot be combined with `--mirror` or `--start`.

@@ -167,7 +167,7 @@ public record ModulePlan(
     }
   }
 
-  static List<String> names(List<Channel> channels) {
+  public static List<String> names(List<Channel> channels) {
     return channels.stream().map(Channel::name).toList();
   }
 

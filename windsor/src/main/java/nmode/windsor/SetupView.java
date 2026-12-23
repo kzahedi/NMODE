@@ -9,7 +9,10 @@ import nmode.donnington.Parameter;
 import nmode.donnington.Task;
 import nmode.donnington.Tasks;
 import nmode.donnington.Values;
+import nmode.wallingford.Mirror;
+import nmode.wallingford.ModulePlan;
 import nmode.wallingford.NetworkPlan;
+import nmode.wallingford.PlanEditor;
 import nmode.wallingford.RunConfig;
 import java.io.File;
 import java.io.IOException;
@@ -37,6 +40,19 @@ import javafx.stage.DirectoryChooser;
 final class SetupView extends BorderPane {
   private static final double WIDTH = 340;
   private static final String NO_RULE = "None";
+
+  /** How the networks are built. */
+  private enum Build {
+    WHOLE("One network"),
+    MODULES("Modules");
+
+    final String label;
+
+    Build(String label) {
+      this.label = label;
+    }
+  }
+
   private static final List<Parameter> RUN =
       List.of(
           Parameter.whole("seed", "The same seed and settings give the same run", Long.MIN_VALUE, Long.MAX_VALUE, 1),
@@ -54,14 +70,27 @@ final class SetupView extends BorderPane {
   private final ObjectProperty<Transfer> transfer = new SimpleObjectProperty<>(Transfer.TANH);
   private final ObjectProperty<SynapseMode> synapses = new SimpleObjectProperty<>(SynapseMode.CONVENTIONAL);
   private final ObjectProperty<String> rule = new SimpleObjectProperty<>(NO_RULE);
+  private final ObjectProperty<Build> build = new SimpleObjectProperty<>(Build.WHOLE);
+  private final ModulesView modules;
+  private final PlanMap picture;
+  private final Label planFacts = Ui.label("", "soft");
+  private final Button openPlan = Ui.button("Open the plan", "plain", this::openPlan);
+  /** The modules, or null as long as nobody has opened the plan. */
+  private PlanEditor plan;
+  /** From settings that were filled in. This page cannot change it. */
+  private Mirror mirror;
+  private final Label mirrored = Ui.label("Both sides share one controller, as in the settings you began with", "help");
   private final TextField folder = Ui.field(200);
   private final VBox taskColumn = new VBox(14);
   private final Label problem = Ui.label("", "problem");
   private final Button start = Ui.button("Start", "main", this::start);
 
-  SetupView(Session session, Form evolution) {
+  SetupView(Session session, Theme theme, Form evolution, ModulesView modules) {
     this.session = session;
     this.evolution = evolution;
+    this.modules = modules;
+    picture = new PlanMap(theme, WIDTH, 150, true, null, null);
+    picture.setMinHeight(150);
     for (Task each : Tasks.all()) {
       settings.put(each.name(), new Form(each.parameters()));
     }
@@ -74,16 +103,26 @@ final class SetupView extends BorderPane {
             Ui.label("Everything about the run is written here", "help"));
     var ruleNames = new ArrayList<String>(List.of(NO_RULE));
     LearningRules.all().stream().map(LearningRule::name).forEach(ruleNames::add);
+    var parts =
+        new VBox(
+            8, picture, planFacts, openPlan,
+            Ui.label("Small networks that evolve once and can be built in several times, for example one leg on both sides", "help"));
+    var whole =
+        new VBox(
+            14,
+            chosen("Synapses", "Dynamic ones get their weight from both neurons, and a learning rule can change it",
+                Ui.choice(synapses, s -> Words.label(s.name()), List.of(SynapseMode.values()))),
+            chosen("Learning rule", "Works only with dynamic synapses", Ui.choice(rule, Words::rule, ruleNames)),
+            new FormView(List.of(run.field("firstNetwork"))), mirrored);
     var networks =
         new VBox(
             14,
             Ui.label("Networks", "heading"),
+            Ui.choice(build, b -> b.label, List.of(Build.values())),
+            parts,
             chosen("Transfer function", "Of hidden and output neurons",
                 Ui.choice(transfer, t -> t == Transfer.TANH ? "tanh" : "Sigmoid", List.of(Transfer.values()))),
-            chosen("Synapses", "Dynamic ones get their weight from both neurons, and a learning rule can change it",
-                Ui.choice(synapses, s -> Words.label(s.name()), List.of(SynapseMode.values()))),
-            chosen("Learning rule", "Works only with dynamic synapses", Ui.choice(rule, Words::rule, ruleNames)),
-            new FormView(List.of(run.field("firstNetwork"))),
+            whole,
             Ui.label("Run", "heading"),
             place,
             new FormView(List.of(run.field("generations"), run.field("seed"), run.field("threads"))));
@@ -121,7 +160,37 @@ final class SetupView extends BorderPane {
     foot.getStyleClass().add("start");
     setBottom(foot);
 
-    task.addListener((o, a, b) -> showTask());
+    Runnable showBuild =
+        () -> {
+          Ui.show(parts, build.get() == Build.MODULES);
+          Ui.show(whole, build.get() == Build.WHOLE);
+          Ui.show(mirrored, mirror != null);
+          showPlan();
+        };
+    build.addListener((o, a, b) -> showBuild.run());
+    session.planning.addListener((o, a, b) -> {
+      if (!b) {
+        plan = modules.plan();
+        showPlan();
+      }
+    });
+    session.openPlan = () -> {
+      build.set(Build.MODULES);
+      openPlan();
+    };
+    session.template.addListener((o, a, b) -> {
+      if (b != null) {
+        use(b);
+        showBuild.run();
+      }
+    });
+    showBuild.run();
+    task.addListener((o, a, b) -> {
+      plan = null; // It belongs to the robot.
+      mirror = null;
+      showBuild.run();
+      showTask();
+    });
     showTask();
     session.setup.addListener(
         (o, a, b) -> {
@@ -156,8 +225,69 @@ final class SetupView extends BorderPane {
     synapses.set(config.network().synapseMode());
     rule.set(config.network().learningRule() == null ? NO_RULE : config.network().learningRule());
     run.field("firstNetwork").set("");
+    // After the task, because another one clears them.
+    mirror = config.network().mirror();
+    Ui.show(mirrored, mirror != null);
+    plan = config.network().modules() == null ? null : PlanEditor.of(config.network().modules());
+    build.set(plan == null ? Build.WHOLE : Build.MODULES);
+    showPlan();
+    if (config.network().start() != null) {
+      say("The first network of those settings is not taken over. Choose its file if you want to begin with it.");
+    }
     run.field("seed").set(Long.toString(config.seed()));
     evolution.type(config.evolution());
+  }
+
+  /** Starts the simulator for a moment, because only it knows the sensors and motors. */
+  private void openPlan() {
+    say("");
+    Form form = settings.get(task.get().name());
+    Values values;
+    try {
+      values = form.values();
+    } catch (IllegalArgumentException e) {
+      say(Words.problem(e));
+      return;
+    }
+    openPlan.setDisable(true);
+    openPlan.setText("Looking at the robot");
+    Runnable ready =
+        () -> {
+          openPlan.setDisable(false);
+          openPlan.setText("Open the plan");
+        };
+    session.robot(
+        task.get(), values,
+        robot -> {
+          ready.run();
+          List<String> sensors = ModulePlan.names(robot.sensors());
+          List<String> motors = ModulePlan.names(robot.motors());
+          if (plan == null) {
+            plan = PlanEditor.propose(sensors, motors, PlanEditor.Proposal.PAIRS);
+          } else {
+            plan.adapt(sensors, motors);
+          }
+          modules.show(plan, robot, Words.label(task.get().name()));
+          session.planning.set(true);
+        },
+        why -> {
+          ready.run();
+          failed(why);
+        });
+  }
+
+  private void showPlan() {
+    if (plan == null) {
+      planFacts.setText("No plan yet");
+      Ui.show(picture, false);
+      return;
+    }
+    Ui.show(picture, true);
+    picture.show(plan, null);
+    int values = plan.places().isEmpty() ? 0 : plan.plan().values();
+    planFacts.setText(
+        Words.count(plan.places().size(), "module") + ", " + Words.count(plan.designs().size(), "design") + ", "
+            + Words.count(values, "value") + " to find");
   }
 
   private static VBox chosen(String name, String help, HBox choice) {
@@ -218,12 +348,24 @@ final class SetupView extends BorderPane {
   }
 
   private NetworkPlan plan(String file) throws IOException {
+    if (build.get() == Build.MODULES) {
+      if (plan == null) {
+        throw new IllegalArgumentException("The modules need a plan. Open it once");
+      }
+      ModulePlan now = plan.plan();
+      List<String> problems = now.problems();
+      if (!problems.isEmpty()) {
+        throw new IllegalArgumentException(problems.getFirst());
+      }
+      return new NetworkPlan(transfer.get(), SynapseMode.CONVENTIONAL, null, null).withModules(now);
+    }
     if (!file.isBlank()) {
       Genome first = NetworkFiles.read(Path.of(file));
       return NetworkPlan.from(first);
     }
     return new NetworkPlan(
-        transfer.get(), synapses.get(), rule.get().equals(NO_RULE) ? null : rule.get(), null);
+        transfer.get(), synapses.get(), rule.get().equals(NO_RULE) ? null : rule.get(), null)
+        .withMirror(mirror);
   }
 
   private void failed(String why) {

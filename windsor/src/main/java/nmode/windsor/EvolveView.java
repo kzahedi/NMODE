@@ -52,7 +52,7 @@ final class EvolveView extends BorderPane {
     buildTable();
     var controls = Ui.row(10, untilField(), one, stop, main);
     controls.setMaxHeight(USE_PREF_SIZE);
-    var head = Ui.pair(new VBox(title, facts), controls);
+    var head = Ui.pair(new VBox(title, facts, Ui.button("New run like this", "link", this::again)), controls);
     var plotHead =
         Ui.pair(
             Ui.label("Each dot is one individual. Click one to follow its ancestors.", "soft"),
@@ -64,7 +64,8 @@ final class EvolveView extends BorderPane {
     plot.setMinHeight(180);
 
     var setupForm = new Form(allParameters());
-    var setup = new SetupView(session, setupForm);
+    var modules = new ModulesView(session, theme, () -> session.planning.set(false));
+    var setup = new SetupView(session, theme, setupForm, modules);
     var different = Ui.label("", "soft");
     Runnable count =
         () -> {
@@ -76,8 +77,9 @@ final class EvolveView extends BorderPane {
     var setupPanel = new SettingsPanel(setupForm, Ui.column(8, "foot", different));
     var runPanel = new SettingsPanel(form, Ui.column(8, "foot", changes, Ui.row(8, apply, discard)));
 
-    setCenter(new StackPane(center, setup));
-    setRight(new StackPane(runPanel, setupPanel));
+    setCenter(new StackPane(center, setup, modules));
+    var panels = new StackPane(runPanel, setupPanel);
+    setRight(panels);
     Runnable choose =
         () -> {
           boolean isNew = session.setup.get();
@@ -85,8 +87,13 @@ final class EvolveView extends BorderPane {
           setupPanel.setVisible(isNew);
           center.setVisible(!isNew);
           runPanel.setVisible(!isNew);
+          boolean planning = isNew && session.planning.get();
+          modules.setVisible(planning);
+          setup.setVisible(isNew && !planning);
+          setRight(planning ? null : panels); // The plan needs all the room.
         };
     session.setup.addListener((o, a, b) -> choose.run());
+    session.planning.addListener((o, a, b) -> choose.run());
     choose.run();
 
     session.news.addListener((o, a, b) -> update());
@@ -100,6 +107,12 @@ final class EvolveView extends BorderPane {
     form.problems().addListener((o, a, b) -> showChanges());
     until.problems().addListener((o, a, b) -> update());
     update();
+  }
+
+  private void again() {
+    if (shown != null) {
+      session.like(shown.config());
+    }
   }
 
   private static List<Parameter> allParameters() {
