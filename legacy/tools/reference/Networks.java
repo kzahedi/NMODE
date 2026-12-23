@@ -76,7 +76,7 @@ public final class Networks {
     }
   }
 
-  private static void writeStructure(Net net, Path folder) throws IOException {
+  static void writeStructure(Net net, Path folder) throws IOException {
     try (PrintWriter out =
         Csv.write(
             folder.resolve("neurons.csv"), "neuron,type,bias,kappa,transmitter,receptor,transfer,synapseMode")) {
@@ -119,7 +119,7 @@ public final class Networks {
     return all;
   }
 
-  private static void writeSteps(Net net, Random random, Path file) throws IOException {
+  static void writeSteps(Net net, Random random, Path file) throws IOException {
     var header = new StringBuilder("step");
     for (int i = 0; i < net.size(); i++) {
       header.append(",activation").append(i).append(",output").append(i);

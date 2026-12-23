@@ -12,6 +12,7 @@ public final class RecordReference {
     var out = Old.silence();
     Path folder = Path.of(args[0]);
     Networks.record(folder.resolve("networks"));
+    SpecialNetworks.record(folder.resolve("special-networks"));
     PolePhysics.record(folder.resolve("pole"));
     EvolutionFile.record(folder.resolve("files"));
     out.println("Reference data written to " + folder);

@@ -1,0 +1,152 @@
+<Net Transferfunction="tanh" SynapseMode="conventional">
+  <Neuron Bias="-1.5205220245485724"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="-1.6339225032408062"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="input"
+          Process="dynamic"
+          DaleMode="undefined">
+  </Neuron>
+  <Neuron Bias="-0.18257060362394648"
+          TransmitterLevel="0.6673355683732994"
+           ReceptorLevel="0.84776320169087"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="output"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="2" Strength="-17.497675523778163" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="6" Strength="-5.225448187494369" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.3598674611908933"
+          TransmitterLevel="0.49089025735500136"
+           ReceptorLevel="0.023996292155411103"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="output"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="4.9720076565025675" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="1" Strength="-2.147392007579515" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="3" Strength="-11.417717182149499" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="5" Strength="-21.15099415914697" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="6" Strength="16.20668724521343" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="7" Strength="13.465992913374272" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.3609750750998519"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="read-buffer"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="1.695965603538033" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="1" Strength="-22.473990474624102" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="2" Strength="18.110670405704475" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="3" Strength="-0.7569805727932746" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="5" Strength="-2.7898827263829675" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="7" Strength="0.13615225034251985" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.1850776963239642"
+          TransmitterLevel="0.25453846733096397"
+           ReceptorLevel="0.18548095713077417"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="hidden"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="1" Strength="-1.957891596216974" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="6" Strength="-2.6930402861338574" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="7" Strength="-9.207693135987745" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="8" Strength="-34.20964084210103" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="-0.43773920324757215"
+          TransmitterLevel="0.41565643710756206"
+           ReceptorLevel="0.33736253109216174"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="hidden"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="10.086898486728966" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="1" Strength="6.877326387545738" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="2" Strength="19.403127999059084" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="3" Strength="9.787809483091037" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="5" Strength="7.77500117652035" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="6" Strength="-13.475094272737698" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="7" Strength="0.41643879430282993" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="8" Strength="-12.724200748503767" Process="dynamic" SynapseType="excitatory" />
+  </Neuron>
+  <Neuron Bias="-0.013194152135273203"
+          TransmitterLevel="0.05651593306927871"
+           ReceptorLevel="0.5651085140416408"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="hidden"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="10.116293571161137" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="1" Strength="-30.503611368669645" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="2" Strength="-4.11970877420888" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="3" Strength="3.9929003721243506" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="5" Strength="-1.5818377046381937" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="6" Strength="11.64651321235062" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="7" Strength="4.827471451997862" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="8" Strength="7.783928386456212" Process="dynamic" SynapseType="inhibitory" />
+  </Neuron>
+  <Neuron Bias="1.404814081081144"
+          TransmitterLevel="0.531257286608991"
+           ReceptorLevel="0.1251751224380938"
+          Alpha="1.0"
+          Beta="0.01"
+          Gamma="0.01"
+          Delta="0.02"
+          My="0.015"
+          Ny="0.015"
+          Layer="hidden"
+          Process="dynamic"
+          DaleMode="undefined">
+    <Synapse Source="0" Strength="30.205539089444358" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="3" Strength="-8.046948723148176" Process="dynamic" SynapseType="excitatory" />
+    <Synapse Source="5" Strength="21.37458475115729" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="6" Strength="-1.2339781901581577" Process="dynamic" SynapseType="inhibitory" />
+    <Synapse Source="8" Strength="0.24153084272076167" Process="dynamic" SynapseType="excitatory" />
+  </Neuron>
+</Net>
