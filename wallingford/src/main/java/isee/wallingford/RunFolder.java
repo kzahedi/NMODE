@@ -26,7 +26,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * A run on disk:
@@ -174,28 +176,52 @@ public final class RunFolder {
     return JSON.writeValueAsString(node);
   }
 
-  /** Everyone in every generation, for example to draw the lineage plot of an old run. */
+  /** Everyone in every finished generation. For long runs {@link #forEachIndividual} needs less memory. */
   public List<Entry> individuals() throws IOException {
     var all = new ArrayList<Entry>();
-    try (var lines = Files.lines(folder.resolve("individuals.csv"))) {
-      lines
-          .skip(1)
-          .map(line -> line.split(","))
-          .forEach(
-              v ->
-                  all.add(
-                      new Entry(
-                          Integer.parseInt(v[0]),
-                          Long.parseLong(v[1]),
-                          Long.parseLong(v[2]),
-                          Integer.parseInt(v[3]),
-                          Double.parseDouble(v[4]),
-                          Double.parseDouble(v[5]),
-                          Integer.parseInt(v[6]),
-                          Integer.parseInt(v[7]),
-                          Integer.parseInt(v[8]))));
-    }
+    forEachIndividual(all::add);
     return all;
+  }
+
+  /** Reads everyone in every finished generation, one after the other, for example to draw the lineage plot. */
+  public void forEachIndividual(Consumer<Entry> each) throws IOException {
+    readIndividuals(
+        entry -> {
+          each.accept(entry);
+          return true;
+        });
+  }
+
+  /** Reads until {@code goOn} says no. What a crash left behind the checkpoint does not count, as in {@link #resume}. */
+  private void readIndividuals(Predicate<Entry> goOn) throws IOException {
+    Path checkpoint = folder.resolve("checkpoint.json");
+    int last = Files.exists(checkpoint) ? JSON.readTree(Files.readString(checkpoint)).path("generation").asInt() : 0;
+    try (var in = Files.newBufferedReader(folder.resolve("individuals.csv"))) {
+      in.readLine();
+      for (String line = in.readLine(); line != null; line = in.readLine()) {
+        int comma = line.indexOf(',');
+        if (comma < 0 || Integer.parseInt(line.substring(0, comma)) > last) {
+          return;
+        }
+        if (!goOn.test(entry(line))) {
+          return;
+        }
+      }
+    }
+  }
+
+  private static Entry entry(String line) {
+    String[] v = line.split(",");
+    return new Entry(
+        Integer.parseInt(v[0]),
+        Long.parseLong(v[1]),
+        Long.parseLong(v[2]),
+        Integer.parseInt(v[3]),
+        Double.parseDouble(v[4]),
+        Double.parseDouble(v[5]),
+        Integer.parseInt(v[6]),
+        Integer.parseInt(v[7]),
+        Integer.parseInt(v[8]));
   }
 
   /**
@@ -206,18 +232,12 @@ public final class RunFolder {
     if (id == 0) {
       return first();
     }
-    long parent = -1;
-    int born = 0;
-    for (Entry e : individuals()) {
-      if (e.id() == id) {
-        parent = e.parent();
-        born = e.born();
-        break;
-      }
-    }
-    if (parent < 0) {
+    var found = new ArrayList<Entry>();
+    readIndividuals(e -> e.id() != id || !found.add(e));
+    if (found.isEmpty()) {
       throw new IllegalArgumentException("There is no individual " + id + " in " + folder);
     }
+    long parent = found.getFirst().parent();
     Map<Long, Genome> saved = networks(List.of(id, parent));
     if (saved.containsKey(id)) {
       return saved.get(id);
@@ -227,7 +247,7 @@ public final class RunFolder {
       throw new IOException("networks.jsonl in " + folder + " lacks individual " + parent);
     }
     RunConfig config = config();
-    return Evolution.child(config, new Mutation(config.evolutionAt(born)), from, id);
+    return Evolution.child(config, new Mutation(config.evolutionAt(found.getFirst().born())), from, id);
   }
 
   private Genome first() throws IOException {
