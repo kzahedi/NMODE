@@ -15,7 +15,7 @@ import java.util.stream.IntStream;
  * starting points with the same number end in the same steady state, cycle or chaotic motion; if there is more than one
  * number, the network remembers where it started. From each point the network runs the warm-up; two points belong
  * together if they end on the same cycle, or, without a cycle, if all activations have about the same average and
- * extent.
+ * extent. Points that need longer than the warm-up appear as a behaviour of their own.
  *
  * @param y null if only one start activation is varied
  * @param attractor for each value of y (first index; only 0 if y is null) and x, the index in {@code attractors}, or

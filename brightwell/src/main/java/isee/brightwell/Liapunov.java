@@ -10,10 +10,11 @@ import java.util.Arrays;
 import java.util.stream.IntStream;
 
 /**
- * How fast two almost equal states move apart (positive: chaos) or together (negative: steady state or cycle), for each
- * value of a parameter. At 0 the behaviour changes, or the network rotates without ever repeating. There are as many
- * exponents as neurons without the inputs; the largest one decides. In each step the network is replaced by its slope at
- * that point, and the exponents are the average logarithms of the stretching along perpendicular directions (QR method).
+ * How fast two almost equal states move apart (positive: chaos) or together (negative: steady state or cycle), for
+ * each value of a parameter. At 0 the behaviour changes, or the network rotates without ever repeating. There are as
+ * many exponents as neurons without the inputs; the largest one decides. In each step the network is replaced by its
+ * slope at that point, and the exponents are the average logarithms of the stretching along perpendicular directions
+ * (QR method).
  *
  * <p>A learning rule is left running, but its own reaction to a small change is not taken into account.
  *

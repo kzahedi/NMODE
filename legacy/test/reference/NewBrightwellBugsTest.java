@@ -39,7 +39,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Mistakes in the original Brightwell that the new module does not repeat. Each test shows the old and the new result. */
+/**
+ * Mistakes in the original Brightwell that the new module does not repeat. Each test shows the old and the new
+ * result.
+ */
 class NewBrightwellBugsTest {
   private static PrintStream out;
 
@@ -131,8 +134,9 @@ class NewBrightwellBugsTest {
   }
 
   /**
-   * The state is carried from one pair of values to the next, also from the top of one column to the bottom of the next.
-   * So where two behaviours exist side by side, the picture depends on the order. The new map starts every pair anew.
+   * The state is carried from one pair of values to the next, also from the top of one column to the bottom of the
+   * next. So where two behaviours exist side by side, the picture depends on the order. The new map starts every pair
+   * anew.
    */
   @Test
   void periodPlotDependedOnTheOrder() {

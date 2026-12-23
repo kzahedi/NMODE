@@ -108,7 +108,7 @@ class NewBrightwellTest {
     return windows.stream()
         .filter(w -> w.title.trim().equals(title))
         .findFirst()
-        .orElseThrow(() -> new AssertionError("no window " + title + " in " + windows.stream().map(w -> w.title).toList()));
+        .orElseThrow(() -> new AssertionError("no window " + title));
   }
 
   /** The old plot begins with the state after the first step, the new one with the start. */
@@ -358,8 +358,10 @@ class NewBrightwellTest {
             for (OldTool tool : List.of(oldAll, oldOne)) {
               tool.x(x.value(column), x.value(column) + 1, 1).y(y.value(row), y.value(row) + 1, 1);
             }
-            assertEquals(period(oldAll.run(new Random(9)).getFirst().points.getFirst()), all.period()[row][column], where);
-            assertEquals(period(oldOne.run(new Random(9)).getFirst().points.getFirst()), one.period()[row][column], where);
+            int oldAllPeriod = period(oldAll.run(new Random(9)).getFirst().points.getFirst());
+            assertEquals(oldAllPeriod, all.period()[row][column], where);
+            int oldOnePeriod = period(oldOne.run(new Random(9)).getFirst().points.getFirst());
+            assertEquals(oldOnePeriod, one.period()[row][column], where);
             found[all.period()[row][column]]++;
           }
         }
@@ -451,7 +453,9 @@ class NewBrightwellTest {
       partly += lost ? 1 : 0;
       positive += exponents[0] > 0.01 ? 1 : 0;
     }
-    assertTrue(full >= 5 && partly >= 5 && positive >= 2, "complete: " + full + ", with lost directions: " + partly + ", chaotic: " + positive);
+    assertTrue(
+        full >= 5 && partly >= 5 && positive >= 2,
+        "complete: " + full + ", with lost directions: " + partly + ", chaotic: " + positive);
   }
 
   /** Largest first. */

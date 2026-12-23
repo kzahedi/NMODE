@@ -6,10 +6,10 @@ import java.io.IOException;
 
 /**
  * How long the cycle is that the network ends up in, for each pair of values of two parameters (iso-periodic plot).
- * Areas of equal number belong to the same kind of behaviour: 1 is a steady state, 2 a flip between two states, 0 means
- * that no short cycle was found, so chaos, a long cycle or a network that has not settled yet. For each pair the network
- * runs the warm-up from the start of the setup; the period is the number of steps until all activations are back where
- * they were, up to the tolerance.
+ * Areas of equal number belong to the same kind of behaviour: 1 is a steady state, 2 a flip between two states, 0
+ * means that no short cycle was found, so chaos, a long cycle or a network that has not settled yet. For each pair
+ * the network runs the warm-up from the start of the setup; the period is the number of steps until all activations
+ * are back where they were, up to the tolerance.
  *
  * @param period for each value of y (first index) and x
  */

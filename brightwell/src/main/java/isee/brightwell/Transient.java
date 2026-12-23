@@ -5,9 +5,9 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * What the network does step by step from its start: how it settles into its long-term behaviour, or how it answers to a
- * changing input. The network simply runs, and the chosen numbers are written down after each step. How long every
- * starting point takes to settle is in {@link Basins#steps}.
+ * What the network does step by step from its start: how it settles into its long-term behaviour, or how it answers
+ * to a changing input. The network simply runs, and the chosen numbers are written down after each step. How long
+ * every starting point takes to settle is in {@link Basins#steps}.
  *
  * @param names of the readings
  * @param values for each reading its value at the start (index 0) and after each step
