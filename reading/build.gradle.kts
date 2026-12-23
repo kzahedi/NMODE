@@ -5,5 +5,6 @@ plugins {
 
 dependencies {
     api(project(":cholsey"))
-    implementation(libs.jackson)
+    // api, because genomes are also given as ObjectNode, for embedding them in other files.
+    api(libs.jackson)
 }
