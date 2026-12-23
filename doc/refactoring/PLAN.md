@@ -1,6 +1,6 @@
 # ISEE refactoring plan
 
-Status: phase 0 and the mock-up are done, phase 1 is in progress. Everything is on the local branch `modernise`. GitHub Actions has not run yet, because nothing is pushed.
+Status: all phases are done, see [Results](#8-results). Everything is on the local branch `modernise`. GitHub Actions has not run yet, because nothing is pushed.
 
 ## 1. Goal
 
@@ -55,7 +55,7 @@ How they work together: EvoSun sends each network as XML over TCP to Hinton. Hin
 
 ### Bugs found
 
-"Measured" = shown by running the old code; there is a test for each in `legacy/test/reference`. "Read" = only seen in the code. "Default" = happens in a new EvoSun run with the built-in settings (not with the parameter files in `xml/config/EvoSun`).
+"Measured" = shown by running the old code; there is a test for each in `legacy/test/reference` of the commit with the tag `with-original-code`. "Read" = only seen in the code. "Default" = happens in a new EvoSun run with the built-in settings (not with the parameter files in `xml/config/EvoSun`).
 
 **Evolution, Hinton and the pole demo**
 
@@ -223,7 +223,7 @@ EvoSun and Hinton become one tool. The window has three modes, and the selected 
 
 ## 5. Phases
 
-Each phase ends with something that works. The next one starts after your OK.
+Each phase ends with something that works. At first, each one was to start after your OK. On 23 December you asked for all of them in one go.
 
 **Phase 0: safety net**
 - Gradle build on Java 25; old code moved to `legacy/`, compiling.
@@ -299,7 +299,71 @@ Order: engine first, as listed. Phases 3, 4 and 5 depend on 2 but not on each ot
 8. **Language:** Java. Rust and Go were considered; the interface and the direct comparison with the old code decided it.
 9. **Mock-up early:** the clickable mock-up is built right after phase 0, before phase 1.
 
+10. **All phases in one go**, with at most three agents, tested with the pole balancers.
+
 Still open:
-- Real evolution files from the archive, for testing the old XML reader (needed in phase 1).
-- The original learning rules, the ones that use alpha, beta, gamma and delta. They are not in the repository (needed in phase 1).
-- Whether to add 2 segments without speeds: decide after the phase 2 results.
+- Real evolution files from the archive. The reader for old files is tested only with files that the original program wrote for the tests.
+- The original learning rules, the ones that use alpha, beta, gamma and delta. They are not in the repository. The interface for them is there.
+
+## 8. Results
+
+23 December 2026. Everything measured on an Apple M4 with 10 cores, partly while other work was running.
+
+### The new code computes the same
+
+| What | How it was compared | Result |
+|---|---|---|
+| Network | 1,000 random networks, 10,000 steps beside the original | identical to the last bit |
+| Network with a learning rule | 100 networks | identical to the last bit |
+| Old pole | 2,000 random networks beside the original | same steps, same final state to the last bit, fitness within 1e-12 |
+| Selection | 500 populations, same random numbers | everyone has exactly as many offspring |
+| Mutation, one step | 5,000 offspring, four seeds, five measures | no difference |
+| Mutation, eight steps | 4,000 lines of descent, six measures | no difference |
+| Whole evolution | the 30 baseline runs, five measures | no difference, smallest p = 0.25 |
+| Whole evolution, sharper | 1,000 runs with 12 generations each | no difference in fitness: best z = 0.3, mean z = 0.05 |
+| Analysis | 40 networks and a chaotic one | equal to the last digit, except where the original was wrong |
+
+Three things came up on the way:
+
+- **The original networks have an output that does nothing.** The old program starts with two outputs, but its pole reads only the first. The second one costs fitness. The first comparison of the evolution failed because of this. The tests give the new evolution the same useless output.
+- **Neighbouring seeds.** Two samples of 600 runs showed the new evolution slightly ahead (z about 2). The cause was the recording: it starts Java's old random generator with seeds that are close together, and those give related numbers. With well mixed seeds the difference is gone.
+- **The Liapunov exponents of the original are wrong** for tanh (bug 4), and closeness and betweenness for some networks. There, the new code is checked against results that can be calculated by hand.
+
+### Speed
+
+On one core, with the settings of the baseline: 3,900 trials per second before, 109,000 now, 28 times as many. Trials are short here, because most networks drop the pole at once.
+
+### Pole balancers
+
+Ten runs each, seeds 1 to 10, one core. "New starts" are 200 starts that the evolution has not seen, 10 seconds each.
+
+| Task | Reached the goal | Median generations | Median seconds | New starts: worst run, median run |
+|---|---|---|---|---|
+| 1 segment | 10 of 10 | 6 | 0.9 | 200, 200 |
+| 1 segment, no speeds | 10 of 10 | 21 | 2.1 | 200, 200 |
+| 2 segments | 10 of 10 | 13 | 2.3 | 155, 200 |
+| 2 segments, no speeds | 10 of 10 | 119 | 18 | 80, 200 |
+| 3 segments | 10 of 10 | 20 | 12 | 141, 180 |
+
+3 segments without speeds: one run of nine minutes. Its most reliable network holds for ten seconds in 885 of 1,000 new starts, but only 2 of 200 last a minute. A second run learned it only for very small starts (0.1 degrees).
+
+The settings are in `examples/`. With the old standard costs per neuron and synapse, 2 segments were not learned in 100 generations; the costs are higher than the first small successes.
+
+### YARS
+
+- The vehicle drives forwards after a few generations.
+- The hexapod walks, with all twelve joints in one rhythm. After 15 seconds it is 7 to 11 m from its start (four starts measured). It walks in a curve, because only speed counts.
+- Not tried: YARS with its window, and Linux.
+
+### Not carried over
+
+- Several populations in one run, and with it co-evolution. The original could do that.
+- Dale's rule in its second form, and coupled learning parameters (such as c = d).
+- Bug 25 stays on purpose: the bias of a read buffer counts twice. Changing it would change what old networks do.
+- What was dropped in section 7.
+
+### Not tested
+
+- Linux, and GitHub Actions. Both need a first push.
+- Real files from the archive.
+- The window on other computers, and with a real mouse for more than a short look.

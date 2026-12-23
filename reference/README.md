@@ -1,6 +1,6 @@
 # Reference data
 
-Recorded from the original code by `./gradlew :legacy:recordReference`, except for the 30 evolution runs in `baseline/`. The new modules are checked against it. The names of all columns are in the first line of each file. Numbers are written so that they read back exactly.
+Recorded from the original code of ISEE. The new modules are checked against it. The programs that recorded it are in the commit with the tag `with-original-code` (`./gradlew :legacy:recordReference`). The names of all columns are in the first line of each file. Numbers are written so that they read back exactly.
 
 This text is meant to be enough to use the data without reading the old code. It describes what the old code does, including its mistakes.
 
@@ -62,7 +62,7 @@ The friction terms are not those of the textbook (bug 7). First both speeds are 
 
 How well the old evolution learns to balance the pole, for comparing whole programs instead of single steps. Settings: 50 individuals, 1000 steps per evaluation, otherwise the defaults of the old classes. EvoSun itself starts with 35 individuals and 2000 steps, so its fitness values are about twice as high.
 
-- `baseline/generations.csv`: 30 runs of 200 generations. Best and mean fitness are before costs. Recorded by `./gradlew :legacy:recordBaseline`; `checkBaseline` repeats it. `reference.Comparison` tells whether two such files come from the same evolution.
+- `baseline/generations.csv`: 30 runs of 200 generations. Best and mean fitness are before costs. `OriginalTest` in `wallingford` tells whether the new evolution differs from it.
 - `baseline/mutation-step.csv`: 5000 offspring of ten fixed parents after one mutation step. Finds small mistakes that whole runs do not show, see `MutationStep.java`.
 
 ## Files and exports
