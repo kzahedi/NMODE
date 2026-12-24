@@ -152,6 +152,23 @@ class RunFolderTest {
     assertEquals(config.seed(), read.seed());
   }
 
+  /** Otherwise a run whose points come from a measure cannot be opened again. */
+  @Test
+  void everySettingOfATaskSurvivesTheFile() throws Exception {
+    Task yars = nmode.donnington.Tasks.named("yars");
+    var before = new Values(yars.parameters(), Map.of());
+    var after =
+        before.with("measures", "Landings = times on (contact*) 0..5").with("score", "Landings: -0.2").with("steps", "77");
+    RunConfig config =
+        new RunConfig(1, yars, before, NetworkPlan.STANDARD, EvolutionSettings.of(Map.of()))
+            .changed(3, after, EvolutionSettings.of(Map.of()));
+    RunConfig read = RunFolder.readConfig(RunFolder.configText(config), "test", nmode.donnington.Tasks::named);
+    assertEquals(before, read.taskAt(2));
+    assertEquals(after, read.taskAt(3));
+    var fromTheStart = new RunConfig(1, yars, after, NetworkPlan.STANDARD, EvolutionSettings.of(Map.of()));
+    assertEquals(after, RunFolder.readConfig(RunFolder.configText(fromTheStart), "test", nmode.donnington.Tasks::named).taskSettings());
+  }
+
   /** So that the run stays what it was when the file changes later. */
   @Test
   void anExperimentStaysWithItsRun() throws Exception {

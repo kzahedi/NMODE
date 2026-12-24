@@ -587,12 +587,14 @@ public final class RunFolder implements AutoCloseable {
     ObjectNode node = JSON.createObjectNode();
     for (var parameter : values.parameters()) {
       String name = parameter.name();
-      switch (parameter.kind()) {
-        case NUMBER -> node.put(name, values.number(name));
-        case WHOLE -> node.put(name, values.whole(name));
-        case SWITCH -> node.put(name, values.on(name));
-        case TEXT, FILE -> node.put(name, values.text(name));
-      }
+      // With a result, so that the compiler complains if a kind is missing.
+      node =
+          switch (parameter.kind()) {
+            case NUMBER -> node.put(name, values.number(name));
+            case WHOLE -> node.put(name, values.whole(name));
+            case SWITCH -> node.put(name, values.on(name));
+            case TEXT, FILE, MEASURES -> node.put(name, values.text(name));
+          };
     }
     return node;
   }
