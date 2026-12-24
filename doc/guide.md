@@ -95,6 +95,7 @@ About YARS:
 - Every try starts in the same way, whatever the seed. More than one try per network brings nothing.
 - The configuration must have exactly one robot, and its controller must be `TCPIP`.
 - If YARS crashes or does not answer, the try is repeated once with a new YARS.
+- YARS 0.14 leaves two connections open after every trial, so NMODE starts it anew after 100 trials, and its window closes and opens again. For a YARS without this mistake, set `restartAfter` to 10000.
 - If NMODE itself is killed by force (`kill -9`), YARS may stay behind. A normal stop and Ctrl-C end it as well.
 
 ### Robots that walk

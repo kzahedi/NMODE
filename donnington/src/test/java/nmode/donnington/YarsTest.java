@@ -356,4 +356,16 @@ class YarsTest {
       assertEquals(0.2, measured.traits().get(1), 1e-2);
     }
   }
+
+  @Test
+  void startsAnewAfterSoManyTrials() throws Exception {
+    try (var yars = yars("ratio=10", "steps", "2", "restartAfter", "3")) {
+      var used = new java.util.LinkedHashSet<Long>();
+      for (int i = 0; i < 7; i++) {
+        yars.reset(i);
+        used.add(yars.pid());
+      }
+      assertEquals(3, used.size());
+    }
+  }
 }

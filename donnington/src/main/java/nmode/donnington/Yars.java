@@ -21,8 +21,6 @@ import java.util.regex.Pattern;
  * {@link #reset} starts a new process.
  */
 public final class Yars implements Environment {
-  /** YARS leaves two files open at every reset. With the usual limit of 256 files it ends at the 126th. */
-  private static final int MAX_RESETS = 100;
   private static final double USUAL_FREQUENCY = 50;
   private static final Pattern COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
   private static final List<Pattern> FREQUENCY =
@@ -72,6 +70,10 @@ public final class Yars implements Environment {
               .in(WALKING),
           Parameter.whole("patience", "Ends the trial after this many steps without progress; 0 means never", 0, 1_000_000, 0)
               .in(WALKING),
+          // With the usual limit of 256 files, YARS 0.14 ends at the 126th reset, because it leaves two open at each.
+          Parameter.whole(
+              "restartAfter", "Starts YARS anew after this many trials. YARS 0.14 needs 100, a repaired one can have more", 1,
+              1_000_000, 100),
           Parameter.onOff("window", "Show the window of YARS", false),
           Parameter.number("timeout", "Longest wait for an answer in s", 0.1, 600, 20));
 
@@ -79,6 +81,7 @@ public final class Yars implements Environment {
   private final Path configuration;
   private final int maxSteps;
   private final boolean window;
+  private final int maxResets;
   private final Duration timeout;
 
   private final Spec spec;
@@ -114,6 +117,7 @@ public final class Yars implements Environment {
     configuration = file(values, "configuration");
     maxSteps = values.whole("steps");
     window = values.on("window");
+    maxResets = values.whole("restartAfter");
     reversalPenalty = values.number("reversalPenalty");
     timeout = Duration.ofMillis(Math.round(1000 * values.number("timeout")));
     try {
@@ -228,7 +232,7 @@ public final class Yars implements Environment {
       throw new IllegalStateException("Closed");
     }
     finished = true;
-    if (process != null && resets < MAX_RESETS) {
+    if (process != null && resets < maxResets) {
       try {
         return begin();
       } catch (IOException e) {
