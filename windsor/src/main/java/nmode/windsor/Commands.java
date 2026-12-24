@@ -90,7 +90,7 @@ final class Commands {
 
   private ObjectNode brief(RunItem item) {
     ObjectNode one = JSON.createObjectNode();
-    one.put("run", item.name).put("task", item.group).put("folder", item.path.toString());
+    one.put("run", item.name).put("task", item.group).put("folder", item.path.toString()).put("started", item.started.toString());
     one.put("generation", item.generation()).put("state", state(item));
     if (item.run != null) {
       if (item.run.state().busy()) {

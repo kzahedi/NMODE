@@ -12,6 +12,7 @@ import nmode.windsor.RunController.State;
 import nmode.wallingford.RunFolder.Entry;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -110,6 +111,28 @@ class SessionTest {
   }
 
   @Test
+  void newestRunIsFirstWhateverItsName() throws Exception {
+    var start = java.time.Instant.parse("2026-12-01T10:00:00Z");
+    for (String name : List.of("b", "c", "a")) {
+      evolve(name, 1);
+      start = start.plusSeconds(60);
+      Files.setAttribute(temp.resolve(name), "creationTime", java.nio.file.attribute.FileTime.from(start));
+    }
+    session.close();
+    session = in(() -> new Session(temp, 2, this::task, window));
+    does(session::findRuns);
+    until("one is open", () -> session.run() != null);
+    assertEquals(List.of("a", "c", "b"), names());
+    assertEquals("a", session.item.get().path.getFileName().toString());
+    evolve("d", 1);
+    assertEquals(List.of("d", "a", "c", "b"), names());
+  }
+
+  private List<String> names() throws Exception {
+    return in(() -> session.items.stream().map(i -> i.path.getFileName().toString()).toList());
+  }
+
+  @Test
   void findsRunsAndResumesThem() throws Exception {
     evolve("run-2", 2);
     evolve("run-10", 3);
@@ -119,11 +142,11 @@ class SessionTest {
     session.close();
     session = in(() -> new Session(temp, 2, this::task, window));
     does(session::findRuns);
-    until("the last one is open", () -> session.run() != null && session.pick.get() != null);
+    until("the newest one is open", () -> session.run() != null && session.pick.get() != null);
     assertEquals(2, session.items.size());
     assertEquals("Run 10", session.item.get().name);
-    assertEquals(2, session.items.getFirst().generation());
-    assertNull(session.items.getFirst().run);
+    assertEquals(2, session.items.getLast().generation());
+    assertNull(session.items.getLast().run);
     assertEquals(temp.resolve("run-11"), RunItem.next(temp));
     does(() -> session.run().start(4, 2));
     until("it goes on", () -> session.run().history().generations() == 4);

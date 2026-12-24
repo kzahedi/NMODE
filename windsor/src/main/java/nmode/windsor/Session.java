@@ -157,7 +157,7 @@ final class Session implements AutoCloseable {
     }
   }
 
-  /** Fills the list with the runs in the folder and selects the last one. */
+  /** Fills the list with the runs in the folder and selects the newest. */
   void findRuns() {
     findRuns(folder);
   }
@@ -170,11 +170,11 @@ final class Session implements AutoCloseable {
         found -> {
           for (RunItem each : found) {
             if (known(each.path) == null) {
-              items.add(each);
+              place(each);
             }
           }
           if (item.get() == null && !items.isEmpty()) {
-            select(items.getLast());
+            select(items.getFirst());
           }
           done.complete(found.size());
         },
@@ -201,6 +201,15 @@ final class Session implements AutoCloseable {
         problem -> looking = false);
   }
 
+  /** Keeps the list in the order of the starts. */
+  private void place(RunItem next) {
+    int at = 0;
+    while (at < items.size() && RunItem.NEWEST_FIRST.compare(items.get(at), next) <= 0) {
+      at++;
+    }
+    items.add(at, next);
+  }
+
   private RunItem known(Path path) {
     Path wanted = path.toAbsolutePath().normalize();
     for (RunItem each : items) {
@@ -221,7 +230,7 @@ final class Session implements AutoCloseable {
     away(
         () -> RunItem.read(path, tasks),
         found -> {
-          items.add(found);
+          place(found);
           select(found).whenComplete((item, e) -> finish(done, item, e));
         },
         problem -> {
@@ -294,7 +303,7 @@ final class Session implements AutoCloseable {
           RunItem next = RunItem.of(run);
           use(next, run);
           run.start(until, with);
-          items.add(next);
+          place(next);
           select(next);
           done.complete(next);
         },
