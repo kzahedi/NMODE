@@ -30,7 +30,6 @@ final class Walking {
   private static final double UNRELATED = 0.5;
   private static final double ALTERNATING = 0.9;
 
-  private static final double STEPS_PER_SECOND = 50;
   /** Steps per second of one foot. */
   static final double USUAL_RATE = 0.5;
   /** Progress in m that counts as getting on, for {@link #stuck}. */
@@ -40,6 +39,7 @@ final class Walking {
    * Sensors by their number.
    *
    * @param forward position along the track in m
+   * @param backwards whether the robot should go to where this position becomes smaller
    * @param sideways position across the track, or -1
    * @param drift metres taken off for each metre sideways
    * @param feet contacts, 1 on the ground and 0 in the air
@@ -57,7 +57,7 @@ final class Walking {
    * @param patience the trial ends after this many steps without progress; 0 for never
    */
   record Settings(
-      int forward, int sideways, double drift, int[] feet, int[] joints, boolean alternate, int height, boolean rhythm, int[] tilts,
+      int forward, boolean backwards, int sideways, double drift, int[] feet, int[] joints, boolean alternate, int height, boolean rhythm, int[] tilts,
       double cruise, int bounce, double stride, double naturalness, int patience) {
 
     Settings {
@@ -71,6 +71,7 @@ final class Walking {
   }
 
   private final Settings settings;
+  private final double stepsPerSecond;
   private final double startForward;
   private final double startSideways;
   private final int[] grounded;
@@ -93,14 +94,18 @@ final class Walking {
   private double furthest;
   private int since;
 
-  /** @param sensors all of them at the start of the trial */
-  Walking(Settings settings, double[] sensors) {
+  /**
+   * @param sensors all of them at the start of the trial
+   * @param stepsPerSecond how often the sensors come
+   */
+  Walking(Settings settings, double[] sensors, double stepsPerSecond) {
     this.settings = settings;
+    this.stepsPerSecond = stepsPerSecond;
     startForward = sensors[settings.forward()];
     startSideways = settings.sideways() < 0 ? 0 : sensors[settings.sideways()];
     grounded = new int[settings.feet().length];
     last = sensors;
-    rhythm = settings.rhythm() ? new Rhythm() : null;
+    rhythm = settings.rhythm() ? new Rhythm(stepsPerSecond) : null;
     tiltMean = new double[settings.tilts().length];
     tiltSquares = new double[tiltMean.length];
     sinceContact = new int[grounded.length];
@@ -157,7 +162,7 @@ final class Walking {
     }
     before = last;
     last = sensors;
-    double way = sensors[settings.forward()] - startForward;
+    double way = (settings.backwards() ? -1 : 1) * (sensors[settings.forward()] - startForward);
     since++;
     if (way > furthest + PROGRESS) {
       furthest = way;
@@ -171,7 +176,7 @@ final class Walking {
 
   private double score(double way) {
     double sideways = settings.sideways() < 0 ? 0 : Math.abs(last[settings.sideways()] - startSideways);
-    double counted = settings.cruise() > 0 ? Math.min(way, settings.cruise() * samples / STEPS_PER_SECOND) : way;
+    double counted = settings.cruise() > 0 ? Math.min(way, settings.cruise() * samples / stepsPerSecond) : way;
     double progress = counted - settings.drift() * sideways;
     if (progress <= 0) {
       return progress;
@@ -219,12 +224,12 @@ final class Walking {
     double calm = 0;
     int parts = 0;
     if (settings.joints().length > 0) {
-      double mean = roughness / settings.joints().length / Math.max(1, samples - 1) * STEPS_PER_SECOND;
+      double mean = roughness / settings.joints().length / Math.max(1, samples - 1) * stepsPerSecond;
       calm += 1 / (1 + mean / ROUGH);
       parts++;
     }
     if (settings.height() >= 0) {
-      calm += 1 / (1 + bobbing / samples * STEPS_PER_SECOND / BOBBING);
+      calm += 1 / (1 + bobbing / samples * stepsPerSecond / BOBBING);
       parts++;
     }
     if (tiltMean.length > 0) {
@@ -267,12 +272,16 @@ final class Walking {
 
   /** What tells one gait from another: how long the feet are on the ground, and how often they step. */
   List<Double> traits() {
-    double feet = Math.max(1, grounded.length);
-    double time = Math.max(1, samples);
-    double rate = touchdowns / feet / time * STEPS_PER_SECOND;
-    return List.of(
-        Arrays.stream(grounded).sum() / feet / time,
-        TRAITS.get(1).share(rate));
+    return List.of(groundShare(), TRAITS.get(1).share(stepRate()));
+  }
+
+  double groundShare() {
+    return Arrays.stream(grounded).sum() / (double) Math.max(1, grounded.length) / Math.max(1, samples);
+  }
+
+  /** Of one foot, per second. */
+  double stepRate() {
+    return touchdowns / (double) Math.max(1, grounded.length) / Math.max(1, samples) * stepsPerSecond;
   }
 
   /** Whether the robot has not got on for too long. */

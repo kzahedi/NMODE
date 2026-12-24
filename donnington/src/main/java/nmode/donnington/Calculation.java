@@ -67,7 +67,7 @@ public enum Calculation {
   /** Collects the values of one trial. */
   interface Collector {
     /** @param start the values at the start of the trial */
-    void start(double[] start, List<Channel> channels);
+    void start(double[] start, List<Channel> channels, double stepsPerSecond);
 
     void add(double[] values);
 
@@ -168,7 +168,7 @@ public enum Calculation {
     abstract double of(Track t, double seconds);
 
     @Override
-    public void start(double[] start, List<Channel> channels) {
+    public void start(double[] start, List<Channel> channels, double stepsPerSecond) {
       tracks = Arrays.stream(start).mapToObj(Track::new).toArray(Track[]::new);
     }
 
@@ -197,7 +197,7 @@ public enum Calculation {
     }
 
     @Override
-    public void start(double[] values, List<Channel> channels) {
+    public void start(double[] values, List<Channel> channels, double stepsPerSecond) {
       start = values;
     }
 
@@ -222,9 +222,9 @@ public enum Calculation {
     private Rhythm[] rhythms;
 
     @Override
-    public void start(double[] start, List<Channel> channels) {
+    public void start(double[] start, List<Channel> channels, double stepsPerSecond) {
       rhythms = new Rhythm[start.length];
-      Arrays.setAll(rhythms, i -> new Rhythm());
+      Arrays.setAll(rhythms, i -> new Rhythm(stepsPerSecond));
     }
 
     @Override
@@ -250,7 +250,7 @@ public enum Calculation {
     private int count;
 
     @Override
-    public void start(double[] start, List<Channel> channels) {
+    public void start(double[] start, List<Channel> channels, double stepsPerSecond) {
       for (Channel c : channels) {
         if (c.max() - c.min() > WIDEST) {
           throw new IllegalArgumentException("the entropy of \"" + c.name() + "\" is not possible, because it has no limits");
@@ -288,7 +288,7 @@ public enum Calculation {
     private int count;
 
     @Override
-    public void start(double[] start, List<Channel> channels) {
+    public void start(double[] start, List<Channel> channels, double stepsPerSecond) {
       if (start.length < 2) {
         throw new IllegalArgumentException("together needs at least two sensors");
       }

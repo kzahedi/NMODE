@@ -44,7 +44,7 @@ public final class Yars implements Environment {
           Parameter.text("limits", "Ends the trial: \"sensor: limit\", if it is above the limit or below -limit", ""),
           Parameter.number("reversalPenalty", "Points lost whenever a motor command changes its direction", 0, 1e6, 0),
           Parameter.text("tolerance", "\"sensor: value\"; its penalty counts only what is beyond", ""),
-          Parameter.text("forward", "Sensor with the position along the track in m; empty means off", "")
+          Parameter.text("forward", "Sensor with the position along the track in m, with - in front if it becomes smaller; empty means off", "")
               .in(WALKING),
           Parameter.text("sideways", "Metres lost for each metre of drift: \"sensor: weight\"", "")
               .in(WALKING),
@@ -114,7 +114,7 @@ public final class Yars implements Environment {
     if (!Files.isExecutable(executable)) {
       throw new IllegalArgumentException("executable is not a program: " + executable);
     }
-    configuration = file(values, "configuration");
+    configuration = RobotFile.complete(file(values, "configuration"));
     maxSteps = values.whole("steps");
     window = values.on("window");
     maxResets = values.whole("restartAfter");
@@ -142,7 +142,7 @@ public final class Yars implements Environment {
     stepsPerSecond = frequency(configuration);
   }
 
-  private static Path file(Values values, String name) {
+  static Path file(Values values, String name) {
     String text = values.text(name);
     Path file = Path.of(text).toAbsolutePath();
     if (text.isBlank() || !Files.isRegularFile(file)) {
@@ -162,8 +162,10 @@ public final class Yars implements Environment {
         across = i;
       }
     }
+    String forward = values.text("forward").strip();
+    boolean backwards = forward.startsWith("-");
     return new Walking.Settings(
-        index("forward", values.text("forward"), names), across, across < 0 ? 0 : sideways[across],
+        index("forward", backwards ? forward.substring(1) : forward, names), backwards, across, across < 0 ? 0 : sideways[across],
         numbers("feet", values.text("feet"), names), numbers("joints", values.text("joints"), names),
         values.on("alternate"), values.text("height").isBlank() ? -1 : index("height", values.text("height"), names),
         values.on("rhythm"), numbers("tilts", values.text("tilts"), names),
@@ -260,7 +262,7 @@ public final class Yars implements Environment {
     steps = 0;
     lastValues = null;
     lastChanges = new double[actuators];
-    walking = walk == null ? null : new Walking(walk, sensors);
+    walking = walk == null ? null : new Walking(walk, sensors, stepsPerSecond);
     finished = false;
     return selected(sensors);
   }
@@ -319,7 +321,7 @@ public final class Yars implements Environment {
   }
 
   /** YARS does not send it, so it has to come from the file, which can be JSON or XML. */
-  private static double frequency(Path file) {
+  static double frequency(Path file) {
     try {
       String text = COMMENT.matcher(Files.readString(file)).replaceAll("");
       for (Pattern form : FREQUENCY) {

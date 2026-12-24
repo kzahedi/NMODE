@@ -46,7 +46,7 @@ What to change first:
 
 `./gradlew :windsor:run` starts it. It keeps its runs in the folder `NMODE` in your home folder.
 
-**Evolve.** "New experiment" offers the settings of the examples, or choose a task yourself. While it runs, each dot in the plot is one network. Click one: the purple line shows its ancestors, and the card at the bottom left shows its network. The line under the name says how far the present generation is: "57/110 tested" means that 57 of 110 networks have been tried. Settings on the right can be changed during a run, also those of the task, such as `steps`, the lifetime of an individual. They count from the next generation, and the run folder keeps a record of it. Only settings that decide on the sensors and motors are fixed. After a change of the task, scores cannot be compared with those before.
+**Evolve.** "New experiment" offers your own experiments and the settings of the examples, or choose a task yourself. While it runs, each dot in the plot is one network. Click one: the purple line shows its ancestors, and the card at the bottom left shows its network. The line under the name says how far the present generation is: "57/110 tested" means that 57 of 110 networks have been tried. Settings on the right can be changed during a run, also those of the task, such as `steps`, the lifetime of an individual. They count from the next generation, and the run folder keeps a record of it. Only settings that decide on the sensors and motors are fixed. After a change of the task, scores cannot be compared with those before.
 
 "Family tree", above the picture, shows everyone who has children in the next generation, with all ancestors back to the first network. Each network is a line that begins at its parent. After a crossover, a dashed line comes from the second parent; a point marks where. Many branches that go far back mean variety; if all come from one line a few generations ago, the search has narrowed down. "Open a run" also opens runs from the command line.
 
@@ -69,7 +69,7 @@ Drag a rectangle to zoom in. Click a point to see its values, then "Run it like 
 
 ### Control by an assistant
 
-An assistant that knows the Model Context Protocol (MCP), like Claude, can use the window: look at runs, start, pause and continue them, change settings, and take a picture. Everything it does can be seen in the window. For Claude Code, register it once:
+An assistant that knows the Model Context Protocol (MCP), like Claude, can use the window: list your experiments, begin a new one for a robot, look at runs, start, pause and continue them, change settings, and take a picture. Everything it does can be seen in the window. For Claude Code, register it once:
 
 ```
 claude mcp add --scope user nmode -- <path to nmode> mcp
@@ -88,7 +88,22 @@ The two programs talk over the file `~/.nmode/window.sock`, which only you can u
 | `parity` | Say whether the number of active inputs is odd |
 | `yars` | Drive any robot in YARS. Fitness: a weighted sum of its sensors. |
 
-`nmode tasks` lists the settings of each task. A new task is a Java class that implements `nmode.donnington.Task`.
+`nmode tasks` lists the settings of each task.
+
+### Your own experiments
+
+For a robot, one Java file says everything that is special about an experiment. The [README](../README.md#svenja-step-by-step) goes through one with an ant and lists what such a file can say. Some details:
+
+- The files are in `~/NMODE/experiments`, directly or each in a folder of its own. The name of the file is the name of the experiment. Two with the same name are a mistake, and the names of the built-in tasks are taken.
+- `nmode experiments` lists them with their settings, and says what is wrong with those that cannot be compiled.
+- NMODE compiles a file when it is used, in memory, and again when it has changed. A run keeps the text in `config.json`, under `task.source`, and goes on with it even if the file is changed or gone.
+- The constructor also runs once without a robot, to learn the settings. All sensors then show 0. Use `sensor` and the other settings only there and for fields, not in `step`.
+- Without other settings, neurons cost nothing and a synapse costs 0.001, because the scores of experiments are often small.
+- If the simulation breaks down and YARS sends numbers that are none, `step` is not called for them, and the trial ends with what was there before.
+- The last program `yars` that worked is remembered in `~/.nmode/yars`. The environment variable `NMODE_YARS` names another one.
+- What may run on this computer is in `~/.nmode/experiments-allowed`. Using a file by its name or path allows it; a run from elsewhere needs `nmode allow <folder> --yes`.
+
+For something other than a robot in YARS, a Java class can implement `nmode.donnington.Task`.
 
 About YARS:
 
@@ -100,11 +115,11 @@ About YARS:
 
 ### Robots that walk
 
-With `forward` set, the task `yars` rewards walking, in metres. All sensors are given by their names in YARS.
+With `forward` set, the task `yars` rewards walking, in metres. In an experiment, `walk(...)` does the same. All sensors are given by their names in YARS.
 
 | Setting | Meaning |
 |---|---|
-| `forward` | Position along the track. The way from the start is the basis of the fitness. |
+| `forward` | Position along the track. The way from the start is the basis of the fitness. With `-` in front, the robot should go to where it becomes smaller. |
 | `sideways` | `sensor: weight`, metres lost for each metre of drift. |
 | `feet`, `joints` | Contact sensors of the feet and angle sensors of the joints, separated by commas. |
 | `alternate` | Neighbouring legs should alternate. The feet are then given in pairs, left and right, from front to back. |
@@ -130,7 +145,7 @@ Trials differ a lot by luck. `trials` with `worstWeight` lets the worst start co
 
 A controller can be divided into modules. A **design** is a small network that evolves once and is built in at one or more **places**, for example one leg on both sides. Modules exchange signals only over **connections**: directly, where each signal has a weight, or through a **coupling**, a design without motors that connects the modules around it.
 
-In the window, choose "Modules" under "New experiment" and open the plan. The program looks at the names of the sensors and motors for left, right, front, centre and rear, and proposes modules: all legs alike, pairs, or all different. Everything can be changed: drag a module to move it, drag from its dot to another one to connect them, and click a sensor or motor to give it to the chosen module or take it out. A design can begin with a network from an earlier run, and it can be kept as it is while the others evolve. The bars compare how many values the evolution has to find with and without modules. A plan is fixed once its run has started; "New run like this" begins a new experiment with the same settings and plan, but without the evolved networks. "Take from a run" on the page of the plan brings those along.
+In the window, choose "Modules" under "New experiment" and open the plan. The program looks at the names of the sensors and motors for left, right, front, centre and rear, or for numbers like leg 1 and leg 2, and proposes modules: all legs alike, pairs, or all different. An experiment can name its parts itself. Everything can be changed: drag a module to move it, drag from its dot to another one to connect them, and click a sensor or motor to give it to the chosen module or take it out. A design can begin with a network from an earlier run, and it can be kept as it is while the others evolve. The bars compare how many values the evolution has to find with and without modules. A plan is fixed once its run has started; "New run like this" begins a new experiment with the same settings and plan, but without the evolved networks. "Take from a run" on the page of the plan brings those along.
 
 `nmode run <folder> --task yars ... --modules plan.json` starts with a plan. An `.xml` file of the first NMODE works as well; the best individual in it is taken, with its networks. The plan becomes a part of `config.json`, under `network.modules`. Every motor must be in exactly one module. A sensor in no module is not used.
 

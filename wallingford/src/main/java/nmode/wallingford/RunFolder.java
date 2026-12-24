@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import nmode.cholsey.Genome;
 import nmode.cholsey.SynapseMode;
 import nmode.cholsey.Transfer;
+import nmode.donnington.Experiments;
 import nmode.donnington.Task;
 import nmode.donnington.Values;
 import nmode.reading.FileFormatException;
@@ -435,6 +436,11 @@ public final class RunFolder implements AutoCloseable {
     root.put("seed", config.seed());
     ObjectNode task = root.putObject("task");
     task.put("name", config.task().name());
+    if (config.task().source() != null) {
+      // In lines, so that a person can read it here.
+      ArrayNode source = task.putArray("source");
+      config.task().source().lines().forEach(source::add);
+    }
     task.set("settings", settings(config.taskSettings()));
     ObjectNode network = root.putObject("network");
     if (config.network().start() == null) {
@@ -490,21 +496,22 @@ public final class RunFolder implements AutoCloseable {
       if (!taskNode.path("name").isTextual()) {
         throw new IllegalArgumentException("task.name is missing");
       }
-      Task task = tasks.apply(taskNode.path("name").asText());
+      String name = taskNode.path("name").asText();
+      Task task = taskNode.has("source") ? Experiments.saved(name, source(taskNode)) : tasks.apply(name);
       var changes = new ArrayList<RunConfig.Change>();
       for (JsonNode change : root.path("changes")) {
         changes.add(
             new RunConfig.Change(
                 change.path("fromGeneration").asInt(),
                 change.hasNonNull("task") ? new Values(task.parameters(), map(change.get("task"))) : null,
-                EvolutionSettings.of(map(change.path("evolution")))));
+                EvolutionSettings.of(task, map(change.path("evolution")))));
       }
       return new RunConfig(
           root.path("seed").asLong(1),
           task,
           new Values(task.parameters(), map(taskNode.path("settings"))),
           plan(root.path("network")),
-          EvolutionSettings.of(map(root.path("evolution"))),
+          EvolutionSettings.of(task, map(root.path("evolution"))),
           changes);
     } catch (JsonProcessingException e) {
       throw new IOException(
@@ -513,6 +520,18 @@ public final class RunFolder implements AutoCloseable {
     } catch (IllegalArgumentException | FileFormatException e) {
       throw new IOException(where + ": " + e.getMessage(), e);
     }
+  }
+
+  private static String source(JsonNode task) {
+    var text = new StringBuilder();
+    task.get("source").forEach(line -> text.append(line.asText()).append('\n'));
+    return text.toString();
+  }
+
+  /** The text of the experiment in this configuration, or null if it has none. */
+  public static String source(Path folder) throws IOException {
+    JsonNode task = JSON.readTree(Files.readString(folder.resolve("config.json"))).path("task");
+    return task.has("source") ? source(task) : null;
   }
 
   private static void write(ArrayNode array, List<Mirror.Pair> pairs) {

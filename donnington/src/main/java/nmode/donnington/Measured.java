@@ -60,7 +60,7 @@ final class Measured implements Environment {
       places.add(found);
       channels.add(Arrays.stream(found).mapToObj(all::get).toList());
       // Shows at once what is not possible.
-      m.calculation().collector().start(new double[found.length], channels.getLast());
+      m.calculation().collector().start(new double[found.length], channels.getLast(), inner.stepsPerSecond());
     }
   }
 
@@ -115,7 +115,7 @@ final class Measured implements Environment {
     collectors = new ArrayList<>();
     for (int i = 0; i < measures.size(); i++) {
       Calculation.Collector c = measures.get(i).calculation().collector();
-      c.start(some(all, places.get(i)), channels.get(i));
+      c.start(some(all, places.get(i)), channels.get(i), inner.stepsPerSecond());
       collectors.add(c);
     }
     steps = 0;
@@ -169,7 +169,7 @@ final class Measured implements Environment {
 
   @Override
   public List<Double> traits() {
-    var traits = new ArrayList<Double>();
+    var traits = new ArrayList<Double>(inner.traits());
     for (int i = 0; i < collectors.size(); i++) {
       traits.add(measures.get(i).trait().share(result(i)));
     }

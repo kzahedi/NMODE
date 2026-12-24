@@ -5,7 +5,6 @@ import nmode.cholsey.Network;
 import nmode.donnington.Channel;
 import nmode.donnington.Environment;
 import nmode.donnington.Task;
-import nmode.donnington.Tasks;
 import nmode.donnington.Trial;
 import nmode.donnington.Values;
 import nmode.wallingford.RunConfig;
@@ -32,7 +31,7 @@ final class Replay {
     boolean randomActivity = true;
     var settings = new HashMap<String, String>();
     if (Files.isDirectory(from)) {
-      RunFolder run = RunFolder.open(from, Tasks::named);
+      RunFolder run = RunFolder.open(from, Settings.TASKS::named);
       RunConfig config = run.config();
       long id = arguments.whole("id", -1);
       genome = id < 0 ? Convert.read(from.resolve("best.json")) : run.genome(id);
@@ -45,7 +44,7 @@ final class Replay {
         throw new UsageException("Which task? Add --task <name>");
       }
       genome = Convert.read(from);
-      task = Tasks.named(name);
+      task = Settings.TASKS.named(name);
     }
     settings.putAll(arguments.settings());
     long trials = arguments.whole("trials", 10);

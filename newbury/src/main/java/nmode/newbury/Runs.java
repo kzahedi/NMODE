@@ -4,7 +4,6 @@ import nmode.cholsey.SynapseMode;
 import nmode.cholsey.Transfer;
 import nmode.donnington.Environment;
 import nmode.donnington.Task;
-import nmode.donnington.Tasks;
 import nmode.donnington.Values;
 import nmode.wallingford.Evolution;
 import nmode.wallingford.EvolutionSettings;
@@ -12,8 +11,10 @@ import nmode.wallingford.Generation;
 import nmode.wallingford.Individual;
 import nmode.wallingford.Mirror;
 import nmode.wallingford.ModuleFiles;
+import nmode.wallingford.ModulePlan;
 import nmode.wallingford.NetworkPlan;
 import nmode.wallingford.NmodeImport;
+import nmode.wallingford.PlanEditor;
 import nmode.wallingford.RunConfig;
 import nmode.wallingford.RunFolder;
 import java.io.IOException;
@@ -50,7 +51,7 @@ final class Runs {
     long generations = arguments.whole("generations", GENERATIONS);
     double target = target(arguments);
     try (var evolution = new Evolution(config, threads(arguments));
-        RunFolder run = RunFolder.create(folder, config, Tasks::named)) {
+        RunFolder run = RunFolder.create(folder, config, Settings.TASKS::named)) {
       go(run, evolution, generations, target);
     }
   }
@@ -60,7 +61,7 @@ final class Runs {
     Path folder = Path.of(arguments.next("the folder of the run"));
     arguments.end();
     int threads = threads(arguments);
-    try (RunFolder run = RunFolder.open(folder, Tasks::named);
+    try (RunFolder run = RunFolder.open(folder, Settings.TASKS::named);
         Evolution evolution = run.resume(threads)) {
       int now = evolution.state().generation();
       out.println("Goes on after generation " + now);
@@ -93,7 +94,7 @@ final class Runs {
     NetworkPlan network = NetworkPlan.STANDARD;
     List<RunConfig.Change> changes = List.of();
     if (file != null) {
-      RunConfig given = RunFolder.readConfig(Files.readString(Path.of(file)), file, Tasks::named);
+      RunConfig given = RunFolder.readConfig(Files.readString(Path.of(file)), file, Settings.TASKS::named);
       task = given.task();
       seed = given.seed();
       taskSettings.putAll(given.taskSettings().asMap());
@@ -101,7 +102,7 @@ final class Runs {
       network = given.network();
       changes = given.changes();
     } else {
-      task = Tasks.named(taskName);
+      task = Settings.TASKS.named(taskName);
     }
     Settings.Split changed = Settings.split(arguments.settings(), task);
     taskSettings.putAll(changed.task());
@@ -112,7 +113,7 @@ final class Runs {
         task,
         values,
         inParts(arguments, network, task, values),
-        EvolutionSettings.of(evolution),
+        EvolutionSettings.of(task, evolution),
         changes);
   }
 
@@ -140,6 +141,16 @@ final class Runs {
       throws IOException {
     NetworkPlan plan = network(arguments, given);
     String file = arguments.text("modules", null);
+    boolean ownParts = arguments.text("config", null) == null && !task.modules().isEmpty();
+    if (file == null && ownParts && arguments.text("mirror", null) == null && arguments.text("start", null) == null) {
+      try (Environment environment = task.create(values)) {
+        return new NetworkPlan(plan.transfer(), plan.synapseMode(), plan.learningRule(), null)
+            .withModules(
+                PlanEditor.propose(
+                    ModulePlan.names(environment.spec().sensors()), ModulePlan.names(environment.spec().motors()), task.modules())
+                    .plan());
+      }
+    }
     if (file == null) {
       return mirrored(arguments, plan.withMirror(given.mirror()).withModules(given.modules()), task, values);
     }

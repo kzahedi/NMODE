@@ -3,6 +3,7 @@ package nmode.windsor;
 import nmode.cholsey.Genome;
 import nmode.donnington.Environment;
 import nmode.donnington.Spec;
+import nmode.donnington.Experiments;
 import nmode.donnington.Task;
 import nmode.donnington.Tasks;
 import nmode.donnington.Values;
@@ -121,6 +122,8 @@ final class Session implements AutoCloseable {
   /** The last one that was selected. Reading the networks of others is a waste of time. */
   private volatile Pick newest;
   private Pick shown;
+  /** The files with experiments that "New experiment" offers. */
+  Experiments experiments = new Experiments(Experiments.usualFolder());
   /** Whether Run keeps its network from a file until someone selects an individual. */
   private boolean pinned;
   private boolean looking;

@@ -60,7 +60,7 @@ fun packageTask(name: String, about: String, type: String, vararg more: String) 
             "--description", "Evolves neural networks that control simulated robots",
             "--module-path", layout.buildDirectory.dir("jars").get().asFile.path,
             "--module", "nmode.windsor/nmode.windsor.Windsor",
-            "--add-modules", "nmode.newbury",
+            "--add-modules", "nmode.newbury,jdk.compiler",
             "--java-options", "--enable-native-access=javafx.graphics",
             "--add-launcher", "nmode-cli=" + layout.buildDirectory.file("nmode-cli.properties").get().asFile.path,
             "--dest", old.path,

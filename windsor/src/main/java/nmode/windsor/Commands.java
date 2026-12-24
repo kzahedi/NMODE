@@ -4,9 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import nmode.wallingford.PlanEditor;
+import nmode.donnington.Experiments;
 import nmode.cholsey.Genome;
 import nmode.donnington.Parameter;
 import nmode.donnington.Trait;
+import nmode.donnington.Task;
 import nmode.donnington.Values;
 import nmode.wallingford.Evolution;
 import nmode.wallingford.EvolutionSettings;
@@ -58,6 +61,8 @@ final class Commands {
         case "settings" -> run(with).thenApply(this::settings);
         case "open_run" -> open(with);
         case "select_run" -> session.select(named(text(with, "run"))).thenApply(item -> brief(item));
+        case "experiments" -> experiments();
+        case "new_experiment" -> begin(with);
         case "new_run" -> prepare(with).thenCompose(config -> create(config, with));
         case "fill_form" -> prepare(with).thenApply(config -> fill(config));
         case "continue" -> selected(with).thenApply(item -> goOn(item, with));
@@ -234,8 +239,13 @@ final class Commands {
   /** The settings for a new run: those of a file or of another run, with changes. */
   private CompletableFuture<RunConfig> prepare(JsonNode with) {
     boolean file = with.hasNonNull("config");
-    if (file == with.hasNonNull("like")) {
-      throw new IllegalArgumentException("Give either config, a file with settings, or like, the name of a run");
+    boolean experiment = with.hasNonNull("experiment");
+    if ((file ? 1 : 0) + (experiment ? 1 : 0) + (with.hasNonNull("like") ? 1 : 0) != 1) {
+      throw new IllegalArgumentException(
+          "Give one of these: experiment, a name or a .java file; config, a file with settings; or like, the name of a run");
+    }
+    if (experiment) {
+      return fresh(session.experiments.named(text(with, "experiment")), with);
     }
     CompletableFuture<RunConfig> base =
         file
@@ -251,6 +261,74 @@ final class Commands {
       return changed.thenCompose(config -> session.load(from).thenCompose(item -> withBest(config, item)));
     }
     return changed;
+  }
+
+  /** A task with its standard settings. */
+  private CompletableFuture<RunConfig> fresh(Task task, JsonNode with) {
+    RunConfig config =
+        changed(
+            new RunConfig(
+                1, task, new Values(task.parameters(), Map.of()), NetworkPlan.STANDARD, EvolutionSettings.of(task, Map.of())),
+            with);
+    if (with.hasNonNull("plan")) {
+      return withPlan(config, path(with, "plan"));
+    }
+    if (with.hasNonNull("beginWithBestOf")) {
+      return session.load(named(text(with, "beginWithBestOf"))).thenCompose(item -> withBest(config, item));
+    }
+    if (task.modules().isEmpty()) {
+      return CompletableFuture.completedFuture(config);
+    }
+    var done = new CompletableFuture<RunConfig>();
+    session.robot(
+        task, config.taskSettings(),
+        robot -> {
+          try {
+            done.complete(
+                withModules(
+                    config,
+                    PlanEditor.propose(ModulePlan.names(robot.sensors()), ModulePlan.names(robot.motors()), task.modules()).plan()));
+          } catch (IllegalArgumentException e) {
+            done.completeExceptionally(e);
+          }
+        },
+        why -> done.completeExceptionally(new IllegalArgumentException(why)));
+    return done;
+  }
+
+  private CompletableFuture<ObjectNode> experiments() {
+    var done = new CompletableFuture<ObjectNode>();
+    session.away(
+        () -> {
+          ObjectNode all = JSON.createObjectNode().put("folder", session.experiments.folder().toString());
+          ArrayNode list = all.putArray("experiments");
+          for (Path file : session.experiments.files()) {
+            ObjectNode one = list.addObject().put("experiment", Experiments.name(file)).put("file", file.toString());
+            try {
+              Task task = Experiments.from(file);
+              Values standard = new Values(task.parameters(), Map.of());
+              ArrayNode settings = one.putArray("settings");
+              task.parameters().forEach(p -> settings.add(setting(p, standard)));
+            } catch (IllegalArgumentException e) {
+              one.put("problem", e.getMessage());
+            }
+          }
+          return all;
+        },
+        done::complete, why -> done.completeExceptionally(new IllegalArgumentException(why)));
+    return done;
+  }
+
+  private CompletableFuture<ObjectNode> begin(JsonNode with) {
+    var done = new CompletableFuture<ObjectNode>();
+    String name = text(with, "name");
+    Path robot = path(with, "robot");
+    String yars = with.hasNonNull("yars") ? path(with, "yars").toString() : "";
+    session.away(
+        () -> session.experiments.begin(name, robot, yars),
+        file -> done.complete(JSON.createObjectNode().put("file", file.toString()).put("note", "It lists all sensors and motors. Now write step and score")),
+        why -> done.completeExceptionally(new IllegalArgumentException(why)));
+    return done;
   }
 
   /** As they are now, also if they were changed during the run. */

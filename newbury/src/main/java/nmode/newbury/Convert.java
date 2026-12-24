@@ -1,7 +1,6 @@
 package nmode.newbury;
 
 import nmode.cholsey.Genome;
-import nmode.donnington.Tasks;
 import nmode.reading.CExport;
 import nmode.reading.Gml;
 import nmode.reading.Individual;
@@ -65,7 +64,7 @@ final class Convert {
       if (id < 0 || to == null) {
         throw new UsageException("Give --id and --to");
       }
-      write(RunFolder.open(from, Tasks::named).genome(id), Path.of(to));
+      write(RunFolder.open(from, Settings.TASKS::named).genome(id), Path.of(to));
       out.println("Wrote " + to);
       return;
     }

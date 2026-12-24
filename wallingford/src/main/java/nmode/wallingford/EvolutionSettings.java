@@ -5,6 +5,7 @@ import static nmode.donnington.Parameter.onOff;
 import static nmode.donnington.Parameter.whole;
 
 import nmode.donnington.Parameter;
+import nmode.donnington.Task;
 import nmode.donnington.Values;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -44,6 +45,13 @@ public final class EvolutionSettings {
   /** Standard values except for the given ones. */
   public static Values of(Map<String, String> given) {
     return new Values(ALL, given);
+  }
+
+  /** Those that fit the task, except for the given ones. */
+  public static Values of(Task task, Map<String, String> given) {
+    var all = new LinkedHashMap<String, String>(task.evolution());
+    all.putAll(given);
+    return of(all);
   }
 
   private static Map<String, List<Parameter>> groups() {

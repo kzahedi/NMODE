@@ -90,12 +90,17 @@ class DoorTest {
     return answer.get("problem").asText();
   }
 
-  private void untilState(String state) throws Exception {
+  private void untilState(String run, String state) throws Exception {
     Lab.until(
-        state,
+        run + " is " + state,
         () -> {
           try {
-            return done("status", "{}").at("/runs/0/state").asText().equals(state);
+            for (JsonNode one : done("status", "{}").get("runs")) {
+              if (one.get("run").asText().equals(run)) {
+                return one.get("state").asText().equals(state);
+              }
+            }
+            return false;
           } catch (IOException e) {
             throw new IllegalStateException(e);
           }
@@ -108,7 +113,7 @@ class DoorTest {
         done("new_run", "{\"config\":\"" + temp.resolve("lab.json") + "\",\"name\":\"first\",\"generations\":5,"
             + "\"settings\":{\"populationSize\":20,\"steps\":9}}").get("run").asText();
     assertEquals("first", made);
-    untilState("paused");
+    untilState("first", "paused");
     JsonNode info = done("run_info", "{\"generations\":3,\"best\":2}");
     assertEquals(5, info.get("generation").asInt());
     assertEquals(3, info.get("generations").size());
@@ -118,12 +123,13 @@ class DoorTest {
     JsonNode changed = done("change_settings", "{\"settings\":{\"steps\":12,\"weightStep\":0.05}}").get("changed");
     assertEquals("9 -> 12", changed.get("steps").asText());
     done("continue", "{\"generations\":2}");
-    untilState("paused");
+    untilState("first", "paused");
     assertEquals(7, session.run().history().generations());
     assertEquals("12", session.run().config().taskAt(6).text("steps"));
     assertEquals("9", session.run().config().taskAt(5).text("steps"));
     assertEquals("0.05", session.run().config().evolutionAt(6).text("weightStep"));
 
+    Thread.sleep(1100); // So that the second is newer in the list, whose times are in seconds.
     // Another one like it has the settings of now and begins with the best network.
     done("new_run", "{\"like\":\"first\",\"beginWithBestOf\":\"first\",\"name\":\"second\",\"generations\":1}");
     assertEquals("12", session.run().config().taskSettings().text("steps"));
@@ -135,7 +141,7 @@ class DoorTest {
     assertTrue(problem("save_network", "{\"run\":\"first\",\"file\":\"" + temp.resolve("best.json") + "\"}").contains("exists"));
     assertTrue(done("picture", "{}").get("png").asText().length() > 20);
     done("stop", "{\"run\":\"first\"}");
-    untilState("stopped");
+    untilState("first", "stopped");
   }
 
   @Test
@@ -152,7 +158,7 @@ class DoorTest {
     assertTrue(problem("dance", "{}").contains("dance"));
     assertTrue(problem("pause", "{}").contains("No run is selected"));
     assertTrue(problem("select_run", "{\"run\":\"nobody\"}").contains("nobody"));
-    assertTrue(problem("new_run", "{}").contains("either config"));
+    assertTrue(problem("new_run", "{}").contains("experiment, a name"));
     assertTrue(problem("open_run", "{\"folder\":\"here\"}").contains("full path"));
     String config = "\"config\":\"" + temp.resolve("lab.json") + "\"";
     assertTrue(problem("new_run", "{" + config + ",\"settings\":{\"stps\":3}}").contains("stps"));
@@ -160,6 +166,26 @@ class DoorTest {
     assertTrue(problem("new_run", "{" + config + ",\"name\":\"../away\"}").contains("../away"));
     assertTrue(problem("new_run", "{" + config + ",\"generations\":1.5}").contains("whole number"));
     assertEquals(0, done("status", "{}").get("runs").size());
+  }
+
+  @Test
+  void listsTheExperimentsAndWhatIsWrongWithThem() throws Exception {
+    session.experiments = new nmode.donnington.Experiments(temp.resolve("experiments"));
+    assertEquals(0, done("experiments", "{}").get("experiments").size());
+    Files.createDirectories(temp.resolve("experiments/good"));
+    String good = "class Good extends Experiment { Good() { robot(\"r.json\"); parameters(\"speed\", 2); }\n"
+        + "protected void step(double[] p) {}\nprotected double score(double[] p) { return p[0]; } }";
+    Files.writeString(temp.resolve("experiments/good/Good.java"), good);
+    Files.writeString(temp.resolve("experiments/Bad.java"), "class Bad extends Experiment {\n  int x = ;\n}");
+    JsonNode all = done("experiments", "{}").get("experiments");
+    assertEquals("Bad", all.at("/0/experiment").asText());
+    assertTrue(all.at("/0/problem").asText().startsWith("Bad.java, line 2: "), all.toString());
+    assertEquals("Good", all.at("/1/experiment").asText());
+    assertEquals("speed", all.at("/1/settings/0/name").asText(), all.toString());
+    done("fill_form", "{\"experiment\":\"Good\",\"settings\":{\"speed\":5}}");
+    assertEquals("5", session.template.get().taskSettings().text("speed"));
+    assertEquals("0.0", session.template.get().evolution().text("neuronCost"));
+    assertTrue(problem("fill_form", "{\"experiment\":\"Gone\"}").contains("Good"));
   }
 
   @Test

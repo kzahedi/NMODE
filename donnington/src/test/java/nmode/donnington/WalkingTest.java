@@ -12,7 +12,7 @@ class WalkingTest {
   private static final int STEPS = 100;
 
   private static Walking.Settings settings(double stride, double naturalness, int patience) {
-    return new Walking.Settings(0, 1, 0.5, new int[] {2, 3}, new int[] {4}, false, -1, false, new int[0], 0, 0, stride, naturalness, patience);
+    return new Walking.Settings(0, false, 1, 0.5, new int[] {2, 3}, new int[] {4}, false, -1, false, new int[0], 0, 0, stride, naturalness, patience);
   }
 
   private interface Body {
@@ -20,7 +20,7 @@ class WalkingTest {
   }
 
   private static double walk(Walking.Settings settings, Body body) {
-    var walking = new Walking(settings, body.at(0));
+    var walking = new Walking(settings, body.at(0), 50);
     double sum = 0;
     for (int i = 1; i <= STEPS; i++) {
       sum += walking.step(body.at(i));
@@ -45,8 +45,8 @@ class WalkingTest {
 
   @Test
   void tellsGaitsApart() {
-    var slow = new Walking(settings(0, 1, 0), steps(4, 0, 25).at(0));
-    var fast = new Walking(settings(0, 1, 0), steps(4, 0, 5).at(0));
+    var slow = new Walking(settings(0, 1, 0), steps(4, 0, 25).at(0), 50);
+    var fast = new Walking(settings(0, 1, 0), steps(4, 0, 5).at(0), 50);
     for (int i = 1; i <= STEPS; i++) {
       slow.step(steps(4, 0, 25).at(i));
       fast.step(steps(4, 0, 5).at(i));
@@ -93,7 +93,7 @@ class WalkingTest {
 
   @Test
   void stuckWithoutProgress() {
-    var walking = new Walking(settings(0, 0, 20), new double[] {0, 0, 0, 0, 0});
+    var walking = new Walking(settings(0, 0, 20), new double[] {0, 0, 0, 0, 0}, 50);
     for (int i = 1; i <= 40; i++) {
       walking.step(new double[] {0.05 * i, 0, 0, 0, 0});
       assertFalse(walking.stuck());
@@ -107,7 +107,7 @@ class WalkingTest {
   /** Four feet at 2 to 5, body height at 1; no sideways, no joints. */
   private static double four(double cruise, Body body) {
     int[] feet = {2, 3, 4, 5};
-    return walk(new Walking.Settings(0, -1, 0, feet, new int[0], true, 1, false, new int[0], cruise, 0, 0, 1, 0), body);
+    return walk(new Walking.Settings(0, false, -1, 0, feet, new int[0], true, 1, false, new int[0], cruise, 0, 0, 1, 0), body);
   }
 
   private static Body gait(double bobbing, int... shift) {
@@ -141,15 +141,15 @@ class WalkingTest {
   void alternatingNeedsPairs() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> new Walking.Settings(0, -1, 0, new int[] {1, 2, 3}, new int[0], true, -1, false, new int[0], 0, 0, 0, 1, 0));
+        () -> new Walking.Settings(0, false, -1, 0, new int[] {1, 2, 3}, new int[0], true, -1, false, new int[0], 0, 0, 0, 1, 0));
   }
 
   @Test
   void bouncingFeetAreOneStepButCountLess() {
     int[] feet = {2, 3};
-    var exact = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 0, 0.8, 0, 0);
-    var held = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 2, 0.8, 0, 0);
-    var natural = new Walking.Settings(0, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 2, 0.8, 1, 0);
+    var exact = new Walking.Settings(0, false, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 0, 0.8, 0, 0);
+    var held = new Walking.Settings(0, false, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 2, 0.8, 0, 0);
+    var natural = new Walking.Settings(0, false, 1, 0, feet, new int[0], false, -1, false, new int[0], 0, 2, 0.8, 1, 0);
     Body firm = steps(4, 0, 10);
     Body bouncing = i -> i % 10 == 4 ? change(change(firm.at(i), 2, 0), 3, 0) : firm.at(i);
     assertEquals(4, walk(held, bouncing), 0.01);
@@ -159,13 +159,13 @@ class WalkingTest {
 
   @Test
   void rockingBodyCountsLessButNotASteadyTilt() {
-    var settings = new Walking.Settings(0, -1, 0, new int[0], new int[0], false, -1, false, new int[] {1}, 0, 0, 0, 1, 0);
+    var settings = new Walking.Settings(0, false, -1, 0, new int[0], new int[0], false, -1, false, new int[] {1}, 0, 0, 0, 1, 0);
     assertEquals(4, walk(settings, i -> new double[] {4.0 * i / STEPS, 7}), 1e-9);
     assertEquals(2, walk(settings, i -> new double[] {4.0 * i / STEPS, 7 + (i % 2 == 0 ? 8 : -8)}), 1e-6);
   }
 
   private static double evenness(java.util.function.IntToDoubleFunction height) {
-    var rhythm = new Rhythm();
+    var rhythm = new Rhythm(50);
     for (int i = 0; i < 1000; i++) {
       rhythm.add(height.applyAsDouble(i));
     }
@@ -189,6 +189,24 @@ class WalkingTest {
   void rhythmNeedsTheHeight() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> new Walking.Settings(0, -1, 0, new int[0], new int[0], false, -1, true, new int[0], 0, 0, 0, 1, 0));
+        () -> new Walking.Settings(0, false, -1, 0, new int[0], new int[0], false, -1, true, new int[0], 0, 0, 0, 1, 0));
+  }
+
+  /** Many robots of YARS have only ten steps per second. */
+  @Test
+  void knowsHowLongAStepTakes() {
+    var settings = new Walking.Settings(0, false, -1, 0, new int[0], new int[0], false, -1, false, new int[0], 0.5, 0, 0, 0, 0);
+    var walking = new Walking(settings, new double[] {0}, 10);
+    double way = 0;
+    for (int i = 1; i <= 100; i++) {
+      way += walking.step(new double[] {i});
+    }
+    assertEquals(0.5 * 10, way, 1e-9, "ten seconds at the greatest speed that counts");
+  }
+
+  @Test
+  void canGoTheOtherWay() {
+    var settings = new Walking.Settings(0, true, -1, 0, new int[0], new int[0], false, -1, false, new int[0], 0, 0, 0, 0, 0);
+    assertEquals(3, new Walking(settings, new double[] {1}, 10).step(new double[] {-2}), 1e-12);
   }
 }

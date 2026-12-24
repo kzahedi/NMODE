@@ -15,7 +15,13 @@ public final class Main {
         nmode tasks                          lists the tasks and their settings
         nmode settings                       lists the settings of the evolution
 
-        nmode run <folder> --task <name>     starts an evolution and writes it to the folder
+        nmode experiments                    lists your own experiments and their settings
+        nmode new <Name> --robot <file>      begins an experiment with a robot of YARS
+             --yars <program>               only needed the first time
+        nmode allow <folder> [--yes]         shows the experiment in a run from someone else, and lets it run here
+
+        nmode run <folder> --task <name>     starts an evolution and writes it to the folder;
+                                             the name of a task or experiment, or a .java file
         nmode run <folder> --config <file>   the same, with everything from a file like config.json
              --generations <n>              how many (200)
              --target <fitness>             stops earlier, once the best network reaches this
@@ -72,6 +78,9 @@ public final class Main {
       switch (args[0]) {
         case "tasks" -> Settings.printTasks(out, rest);
         case "settings" -> Settings.printEvolution(out, rest);
+        case "experiments" -> Settings.printExperiments(out, rest);
+        case "new" -> Settings.begin(out, rest);
+        case "allow" -> Settings.allow(out, rest);
         case "run" -> new Runs(out).run(rest);
         case "resume" -> new Runs(out).resume(rest);
         case "replay" -> Replay.replay(out, rest);

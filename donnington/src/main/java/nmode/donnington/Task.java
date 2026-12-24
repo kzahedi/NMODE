@@ -1,6 +1,7 @@
 package nmode.donnington;
 
 import java.util.List;
+import java.util.Map;
 
 /** A kind of task that can be chosen by name, for example "pole". Makes the simulators for it. */
 public interface Task {
@@ -23,6 +24,21 @@ public interface Task {
 
   /** What the values of {@link Environment#traits} mean with these settings. */
   default List<Trait> traits(Values values) {
+    return List.of();
+  }
+
+  /** The program text of an {@link Experiment}, which a run keeps, or null. */
+  default String source() {
+    return null;
+  }
+
+  /** Standard values for the evolution that fit this task; everything else has its usual one. */
+  default Map<String, String> evolution() {
+    return Map.of();
+  }
+
+  /** Parts of the robot that should share a network, see {@link Experiment#modules}. Empty: one network for all. */
+  default List<String> modules() {
     return List.of();
   }
 

@@ -1,6 +1,7 @@
 package nmode.windsor;
 
 import nmode.donnington.Parameter;
+import nmode.donnington.Task;
 import nmode.donnington.Values;
 import nmode.donnington.Trait;
 import nmode.wallingford.Evolution;
@@ -89,7 +90,7 @@ final class EvolveView extends BorderPane {
   private final Form form = new Form(allParameters());
   /** The settings of the task that can change during the run. Every task has others. */
   private Form taskForm = new Form(List.of());
-  private String task = "";
+  private Task task;
   private final VBox taskSection = new VBox();
   private final Label changes = Ui.label("", "soft");
   private final Button apply = Ui.button("Apply", "main", this::apply);
@@ -456,8 +457,9 @@ final class EvolveView extends BorderPane {
   }
 
   private void showTask(RunController run) {
-    if (!task.equals(run.config().task().name())) {
-      task = run.config().task().name();
+    // Not by the name: an experiment can have changed since an older run.
+    if (task != run.config().task()) {
+      task = run.config().task();
       taskForm = new Form(run.config().task().changeable());
       taskForm.changes().addListener((o, a, b) -> showChanges());
       taskForm.problems().addListener((o, a, b) -> showChanges());

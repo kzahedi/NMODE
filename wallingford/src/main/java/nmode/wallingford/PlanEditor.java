@@ -1,16 +1,22 @@
 package nmode.wallingford;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import nmode.cholsey.Genome;
 import nmode.cholsey.NeuronGene;
 import nmode.cholsey.NeuronType;
@@ -169,6 +175,9 @@ public final class PlanEditor {
   private static final List<Set<String>> ROWS =
       List.of(Set.of("front", "fore"), Set.of("centre", "center", "middle", "mid"), Set.of("rear", "hind", "back"));
 
+  private static final Set<String> NUMBERS =
+      Set.of("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth");
+
   private List<String> sensors;
   private List<String> motors;
   private final List<Place> places = new ArrayList<>();
@@ -264,11 +273,148 @@ public final class PlanEditor {
                 .toList());
   }
 
-  /** Finds the limbs by the words left, right, front, centre and rear in the names. */
+  /**
+   * Parts with the same network, see {@link nmode.donnington.Experiment#modules}. One design for each pattern, in which a star
+   * stands for one word, and one place for each part of the robot that is like it. What is in no part becomes the body.
+   */
+  public static PlanEditor propose(List<String> sensors, List<String> motors, List<String> patterns) {
+    var editor = new PlanEditor(sensors, motors);
+    var designs = new HashMap<String, Place>();
+    for (String pattern : patterns) {
+      Pattern form = form(pattern);
+      var parts = new LinkedHashMap<String, Place>();
+      for (String m : motors) {
+        String part = part(form, m);
+        if (part != null && editor.places.stream().noneMatch(p -> p.motors.contains(m))) {
+          parts.computeIfAbsent(part, l -> new Place(l, null, 0.5, 0.5)).motors.add(m);
+        }
+      }
+      if (parts.isEmpty()) {
+        throw new IllegalArgumentException("modules: no motor is like \"%s\". Known: %s".formatted(pattern, motors));
+      }
+      for (String s : sensors) {
+        Place place = parts.get(part(form, s));
+        if (place != null) {
+          place.sensors.add(s);
+        }
+      }
+      for (Place p : parts.values()) {
+        String name = capital((pattern.replace("*", " ").strip() + " module").strip().replaceAll("\\s+", " "));
+        Place first = designs.get(name);
+        if (first != null && !alike(first, p, form)) {
+          name = capital(p.name + " module"); // Built differently, so it needs a network of its own.
+          first = null;
+        }
+        if (first == null) {
+          p.design = new Design(name, false);
+          designs.put(name, p);
+        } else {
+          p.design = first.design;
+          sort(p.sensors, first.sensors, form);
+          sort(p.motors, first.motors, form);
+        }
+        editor.places.add(p);
+      }
+    }
+    int count = editor.places.size();
+    for (int i = 0; i < count; i++) {
+      Place p = editor.places.get(i);
+      List<String> words = words(p.name);
+      boolean sides = words.stream().anyMatch(SIDES::contains);
+      double angle = 2 * Math.PI * i / count;
+      p.x = sides ? words.contains("left") ? 0.14 : 0.86 : 0.5 + 0.36 * Math.sin(angle);
+      p.y = 0.5 + 0.36 * Math.cos(angle);
+      if (sides) {
+        List<Integer> rows = editor.places.stream().map(o -> rowOf(o.name)).distinct().sorted().toList();
+        p.y = rows.size() == 1 ? 0.5 : 0.86 - 0.72 * rows.indexOf(rowOf(p.name)) / (rows.size() - 1);
+      }
+    }
+    List<String> left = editor.freeMotors();
+    if (!left.isEmpty()) {
+      var body = new Place("body", new Design("Body", false), 0.5, 0.14);
+      body.sensors.addAll(editor.freeSensors());
+      body.motors.addAll(left);
+      editor.places.add(body);
+    }
+    editor.addRhythm();
+    return editor;
+  }
+
+  private static Pattern form(String pattern) {
+    String words =
+        Arrays.stream(pattern.strip().split("\\s+")).map(w -> w.equals("*") ? "[A-Za-z0-9]+" : Pattern.quote(w)).collect(Collectors.joining("[^A-Za-z0-9]+"));
+    return Pattern.compile("(?<![A-Za-z0-9])" + words + "(?![A-Za-z0-9])", Pattern.CASE_INSENSITIVE);
+  }
+
+  /** The name of the part of the robot to which this sensor or motor belongs, or null. */
+  private static String part(Pattern form, String name) {
+    var found = form.matcher(name);
+    return found.find() ? found.group().toLowerCase(Locale.ROOT) : null;
+  }
+
+  private static List<String> without(List<String> names, Pattern form) {
+    return names.stream().map(n -> form.matcher(n).replaceFirst("").strip()).toList();
+  }
+
+  private static boolean alike(Place one, Place other, Pattern form) {
+    return new HashSet<>(without(one.sensors, form)).equals(new HashSet<>(without(other.sensors, form)))
+        && new HashSet<>(without(one.motors, form)).equals(new HashSet<>(without(other.motors, form)));
+  }
+
+  /** So that the same knee comes at the same input of the shared network. */
+  private static void sort(List<String> names, List<String> model, Pattern form) {
+    List<String> order = without(model, form);
+    names.sort(Comparator.comparingInt(n -> order.indexOf(form.matcher(n).replaceFirst("").strip())));
+  }
+
+  /**
+   * "leg *" for a robot with leg 1, leg 2 and so on, "*" for one with a first, a second and a third part. Empty if the motors
+   * are not numbered in this way, or if the parts have different numbers of motors.
+   */
+  static List<String> numbered(List<String> motors) {
+    var patterns = new LinkedHashSet<String>();
+    var parts = new HashMap<String, Integer>();
+    for (String m : motors) {
+      List<String> words = List.of(m.strip().split("\\s+"));
+      int at = 0;
+      while (at < words.size() && !NUMBERS.contains(words.get(at).toLowerCase(Locale.ROOT)) && !words.get(at).matches("[0-9]+")) {
+        at++;
+      }
+      if (at == words.size()) {
+        return List.of();
+      }
+      patterns.add((String.join(" ", words.subList(0, at)) + " *").strip());
+      parts.merge(String.join(" ", words.subList(0, at + 1)), 1, Integer::sum);
+    }
+    boolean equal = parts.values().stream().distinct().count() == 1;
+    return equal && parts.size() > 1 && parts.values().iterator().next() > 1 ? List.copyOf(patterns) : List.of();
+  }
+
+  private void addRhythm() {
+    if (places.size() > 1) {
+      var rhythm = new Place("rhythm", new Design("Rhythm", true), 0.5, 0.5);
+      List<Place> modules = List.copyOf(places);
+      places.add(rhythm);
+      modules.forEach(p -> links.add(new Link(rhythm, p)));
+    }
+  }
+
+  /**
+   * Finds the parts of the robot by the words left, right, front, centre and rear in the names, or by numbers, like leg 1 and
+   * leg 2.
+   */
   public static PlanEditor propose(List<String> sensors, List<String> motors, Proposal proposal) {
     var editor = new PlanEditor(sensors, motors);
     if (proposal == Proposal.EMPTY) {
       return editor;
+    }
+    List<String> numbered = numbered(motors);
+    if (!numbered.isEmpty()) {
+      PlanEditor parts = propose(sensors, motors, numbered);
+      if (proposal == Proposal.ALL) {
+        parts.places.stream().filter(p -> !p.design.coupling).forEach(p -> p.design = new Design(capital(p.name + " module"), false));
+      }
+      return parts;
     }
     var limbs = new LinkedHashMap<String, Place>();
     for (String m : motors) {
@@ -329,12 +475,7 @@ public final class PlanEditor {
       rest.y = alone ? 0.5 : 0.14;
       editor.places.add(rest);
     }
-    if (editor.places.size() > 1) {
-      var rhythm = new Place("rhythm", new Design("Rhythm", true), 0.5, 0.5);
-      List<Place> modules = List.copyOf(editor.places);
-      editor.places.add(rhythm);
-      modules.forEach(p -> editor.links.add(new Link(rhythm, p)));
-    }
+    editor.addRhythm();
     return editor;
   }
 
@@ -351,7 +492,7 @@ public final class PlanEditor {
   private static void sortLike(List<String> names, List<String> model) {
     List<String> order = model.stream().map(PlanEditor::withoutPosition).toList();
     if (names.stream().map(PlanEditor::withoutPosition).allMatch(order::contains)) {
-      names.sort(java.util.Comparator.comparingInt(n -> order.indexOf(withoutPosition(n))));
+      names.sort(Comparator.comparingInt(n -> order.indexOf(withoutPosition(n))));
     }
   }
 

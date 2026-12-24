@@ -1,7 +1,7 @@
 package nmode.windsor;
 
 import nmode.cholsey.Genome;
-import nmode.donnington.Tasks;
+import nmode.donnington.Experiments;
 import nmode.wallingford.WindowSocket;
 import java.io.File;
 import java.io.IOException;
@@ -39,6 +39,7 @@ import javafx.util.Duration;
  *
  * <ul>
  *   <li>{@code --runs=<folder>}: where new runs are written, normally NMODE in the home folder
+ *   <li>{@code --experiments=<folder>}: where your own experiments are, normally NMODE/experiments in the home folder
  *   <li>{@code --threads=<n>}: for the evolution, normally one less than there are cores
  *   <li>{@code --pictures=<folder>}: writes pictures of a short real evolution and ends, without a visible window
  * </ul>
@@ -65,10 +66,13 @@ public final class Windsor extends Application {
     String pictures = options.get("pictures");
     // Pictures come from a run of their own.
     String runs = pictures == null ? options.get("runs") : pictures + "/runs";
+    String own = options.get("experiments");
+    var experiments = new Experiments(own == null ? Experiments.usualFolder() : Path.of(own).toAbsolutePath());
     session =
         new Session(
             runs == null ? Path.of(System.getProperty("user.home"), "NMODE") : Path.of(runs).toAbsolutePath(),
-            threads(options.get("threads")), Tasks::named, Platform::runLater);
+            threads(options.get("threads")), experiments::named, Platform::runLater);
+    session.experiments = experiments;
     Thread.setDefaultUncaughtExceptionHandler((thread, e) -> unexpected(e));
     evolve = new EvolveView(session, theme);
     run = new RunView(session, theme);

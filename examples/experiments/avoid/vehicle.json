@@ -1,0 +1,676 @@
+{
+ "yars": {
+  "version": "0.8.41",
+  "simulator": {
+   "frequency": 100,
+   "solver_iterations": 100
+  },
+  "screens": {
+   "screen": {
+    "name": "Braiternberg 6 inputs",
+    "show": true,
+    "follow": false,
+    "size": {
+     "width": 400,
+     "height": 400
+    },
+    "camera": {
+     "position": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 10
+     },
+     "lookAt": {
+      "x": 0.0,
+      "y": 0.01,
+      "z": 0.0
+     }
+    },
+    "osd": {
+     "time": {
+      "font": "Time",
+      "size": 25,
+      "colour": "#FFFF00"
+     },
+     "robot": {
+      "font": "Robot",
+      "size": 25,
+      "colour": "#FFFFFF"
+     }
+    }
+   },
+   "cameras": {
+    "orbit": {
+     "speed": 0.5,
+     "lookAtX": {
+      "p": 0.05,
+      "i": 0.001,
+      "d": 0.002
+     },
+     "lookAtY": {
+      "p": 0.05,
+      "i": 0.001,
+      "d": 0.002
+     },
+     "lookAtZ": {
+      "p": 1.0,
+      "i": 0.0,
+      "d": 0.0
+     },
+     "fromX": {
+      "p": 0.01,
+      "i": 0.0001,
+      "d": 0.0002
+     },
+     "fromY": {
+      "p": 0.01,
+      "i": 0.0001,
+      "d": 0.0002
+     },
+     "fromZ": {
+      "p": 0.0,
+      "i": 0.0,
+      "d": 0.0
+     }
+    },
+    "centre_speed": 1.5
+   },
+   "followables": {
+    "followable_name": "main body"
+   }
+  },
+  "environment": {
+   "gravitation": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": -9.81
+   },
+   "ground": {
+    "fixed": true,
+    "fog": false,
+    "visualisation": {
+     "texture_name": "YARS/DryGroundSmall"
+    }
+   },
+   "box": [
+    {
+     "name": "wall 1",
+     "dimension": {
+      "height": 0.5,
+      "width": 7.75,
+      "depth": 0.25
+     },
+     "pose": {
+      "x": 4,
+      "y": 0,
+      "z": -0.15,
+      "alpha": 0,
+      "beta": 0,
+      "gamma": 90
+     },
+     "visualisation": {
+      "top_name": "YARS/Wall2",
+      "left_name": "YARS/Wall1",
+      "bottom_name": "YARS/Wall1",
+      "right_name": "YARS/Wall1",
+      "front_name": "YARS/Wall1",
+      "back_name": "YARS/Wall2"
+     },
+     "physics": {
+      "mass_kg": 0
+     }
+    },
+    {
+     "name": "wall 2",
+     "dimension": {
+      "height": 0.5,
+      "width": 7.75,
+      "depth": 0.25
+     },
+     "pose": {
+      "x": -4,
+      "y": 0,
+      "z": -0.15,
+      "alpha": 0,
+      "beta": 0,
+      "gamma": 90
+     },
+     "visualisation": {
+      "top_name": "YARS/Wall2",
+      "left_name": "YARS/Green",
+      "bottom_name": "YARS/Blue",
+      "right_name": "YARS/Wall2",
+      "front_name": "YARS/Wall1",
+      "back_name": "YARS/Wall1"
+     },
+     "physics": {
+      "mass_kg": 0
+     }
+    },
+    {
+     "name": "wall 3",
+     "dimension": {
+      "height": 0.5,
+      "width": 8.25,
+      "depth": 0.25
+     },
+     "pose": {
+      "x": 0,
+      "y": 4,
+      "z": -0.15,
+      "alpha": 0,
+      "beta": 0,
+      "gamma": 0
+     },
+     "visualisation": {
+      "top_name": "YARS/Wall2",
+      "left_name": "YARS/Green",
+      "bottom_name": "YARS/Wall1",
+      "right_name": "YARS/Wall2",
+      "front_name": "YARS/Wall1",
+      "back_name": "YARS/Wall1"
+     },
+     "physics": {
+      "mass_kg": 0
+     }
+    },
+    {
+     "name": "wall 4",
+     "dimension": {
+      "height": 0.5,
+      "width": 8.25,
+      "depth": 0.25
+     },
+     "pose": {
+      "x": 0,
+      "y": -4,
+      "z": -0.15,
+      "alpha": 0,
+      "beta": 0,
+      "gamma": 0
+     },
+     "visualisation": {
+      "top_name": "YARS/Wall2",
+      "left_name": "YARS/Wall2",
+      "bottom_name": "YARS/Wall2",
+      "right_name": "YARS/Wall2",
+      "front_name": "YARS/Wall1",
+      "back_name": "YARS/Wall1"
+     },
+     "physics": {
+      "mass_kg": 0
+     }
+    }
+   ]
+  },
+  "robots": [
+   {
+    "robot": {
+     "name": "5C",
+     "body": {
+      "composite": {
+       "name": "composite",
+       "geometry": {
+        "cylinder": {
+         "name": "main body",
+         "visualise": true,
+         "dimension": {
+          "radius": 0.1,
+          "height": 0.09
+         },
+         "pose": {
+          "x": 0,
+          "y": 0,
+          "z": 0.01,
+          "alpha": 0,
+          "beta": 0,
+          "gamma": 0
+         },
+         "visualisation": {
+          "top_name": "Chain/Circuit/Robot1",
+          "bottom_name": "Chain/Circuit/Body",
+          "body_name": "Chain/Circuit/Body"
+         },
+         "physics": {
+          "mass_kg": 1.0
+         }
+        },
+        "sphere": [
+         {
+          "name": "wheel front",
+          "visualise": true,
+          "dimension_radius": 0.01,
+          "pose": {
+           "x": 0.08,
+           "y": 0,
+           "z": -0.0499999,
+           "alpha": 0,
+           "beta": 0,
+           "gamma": 0
+          },
+          "visualisation": {
+           "texture_name": "Chain/Wheel"
+          },
+          "physics": {
+           "mass_kg": 0.1
+          }
+         },
+         {
+          "name": "wheel back",
+          "visualise": true,
+          "dimension_radius": 0.01,
+          "pose": {
+           "x": -0.08,
+           "y": 0,
+           "z": -0.049999,
+           "alpha": 0,
+           "beta": 0,
+           "gamma": 0
+          },
+          "visualisation": {
+           "texture_name": "Chain/Wheel"
+          },
+          "physics": {
+           "mass_kg": 0.1
+          }
+         }
+        ]
+       },
+       "physics": {
+        "friction_value": 0
+       }
+      },
+      "sphere": [
+       {
+        "name": "wheel left",
+        "visualise": true,
+        "dimension_radius": 0.03,
+        "pose": {
+         "x": 0,
+         "y": 0.085,
+         "z": -0.03
+        },
+        "visualisation": {
+         "texture_name": "Chain/Wheel"
+        },
+        "physics": {
+         "mass_kg": 0.1,
+         "friction_value": 1000
+        }
+       },
+       {
+        "name": "wheel right",
+        "visualise": true,
+        "dimension_radius": 0.03,
+        "pose": {
+         "x": 0,
+         "y": -0.085,
+         "z": -0.03
+        },
+        "visualisation": {
+         "texture_name": "Chain/Wheel"
+        },
+        "physics": {
+         "mass_kg": 0.1,
+         "friction_value": 1000
+        }
+       }
+      ]
+     },
+     "pose": {
+      "x": 2.25,
+      "z": 0.05,
+      "gamma": 15
+     },
+     "actuators": [
+      {
+       "#tag": "hinge",
+       "name": "wheel left hinge",
+       "type": "velocity",
+       "mode": "active",
+       "source_name": "wheel left",
+       "destination_name": "main body",
+       "force_max": 10.0,
+       "velocity_max": 10.0,
+       "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "gamma": 90.0
+       },
+       "mapping": {
+        "min": -1,
+        "max": 1
+       },
+       "regular": {
+        "softness": 1.0,
+        "damping": 1.0,
+        "restitution": 0.7
+       },
+       "limit": {
+        "softness": 1.0,
+        "damping": 1.0,
+        "restitution": 0.7
+       },
+       "orthogonal": {
+        "softness": 1.0,
+        "damping": 1.0,
+        "restitution": 0.7
+       },
+       "pid": {
+        "p": 0.1,
+        "i": 0.001,
+        "d": 0.001
+       }
+      },
+      {
+       "#tag": "hinge",
+       "name": "wheel right hinge",
+       "type": "velocity",
+       "mode": "active",
+       "source_name": "wheel right",
+       "destination_name": "main body",
+       "force_max": 10.0,
+       "velocity_max": 10.0,
+       "pose": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "gamma": 90.0
+       },
+       "mapping": {
+        "min": -1,
+        "max": 1
+       },
+       "regular": {
+        "softness": 1.0,
+        "damping": 1.0,
+        "restitution": 0.7
+       },
+       "limit": {
+        "softness": 1.0,
+        "damping": 1.0,
+        "restitution": 0.7
+       },
+       "orthogonal": {
+        "softness": 1.0,
+        "damping": 1.0,
+        "restitution": 0.7
+       },
+       "pid": {
+        "p": 0.1,
+        "i": 0.001,
+        "d": 0.001
+       }
+      }
+     ],
+     "sensors": [
+      {
+       "#tag": "proximity",
+       "name": "left 1",
+       "object_name": "main body",
+       "pose": {
+        "x": 0.0,
+        "y": 0.1,
+        "z": 0,
+        "alpha": -90,
+        "beta": 90
+       },
+       "distance_meter": 0.5,
+       "mapping": {
+        "min": 1,
+        "max": -1
+       },
+       "openingAngles": {
+        "x": 25,
+        "y": 2.5
+       }
+      },
+      {
+       "#tag": "proximity",
+       "name": "left 2",
+       "object_name": "main body",
+       "pose": {
+        "x": 0.0707107,
+        "y": 0.0707107,
+        "z": 0,
+        "alpha": -45,
+        "beta": 90
+       },
+       "distance_meter": 0.5,
+       "mapping": {
+        "min": 1,
+        "max": -1
+       },
+       "openingAngles": {
+        "x": 25,
+        "y": 2.5
+       }
+      },
+      {
+       "#tag": "proximity",
+       "name": "left 3",
+       "object_name": "main body",
+       "pose": {
+        "x": 0.0965926,
+        "y": 0.0258819,
+        "z": 0,
+        "alpha": -15,
+        "beta": 90
+       },
+       "distance_meter": 0.5,
+       "mapping": {
+        "min": 1,
+        "max": -1
+       },
+       "openingAngles": {
+        "x": 25,
+        "y": 2.5
+       }
+      },
+      {
+       "#tag": "proximity",
+       "name": "right 3",
+       "object_name": "main body",
+       "pose": {
+        "x": 0.0965926,
+        "y": -0.0258819,
+        "z": 0,
+        "alpha": 15,
+        "beta": 90
+       },
+       "distance_meter": 0.5,
+       "mapping": {
+        "min": 1,
+        "max": -1
+       },
+       "openingAngles": {
+        "x": 25,
+        "y": 2.5
+       }
+      },
+      {
+       "#tag": "proximity",
+       "name": "right 2",
+       "object_name": "main body",
+       "pose": {
+        "x": 0.0707107,
+        "y": -0.0707107,
+        "z": 0,
+        "alpha": 45,
+        "beta": 90
+       },
+       "distance_meter": 0.5,
+       "mapping": {
+        "min": 1,
+        "max": -1
+       },
+       "openingAngles": {
+        "x": 25,
+        "y": 2.5
+       }
+      },
+      {
+       "#tag": "proximity",
+       "name": "right 1",
+       "object_name": "main body",
+       "pose": {
+        "x": 0.0,
+        "y": -0.1,
+        "z": 0,
+        "alpha": 90,
+        "beta": 90
+       },
+       "distance_meter": 0.5,
+       "mapping": {
+        "min": 1,
+        "max": -1
+       },
+       "openingAngles": {
+        "x": 25,
+        "y": 2.5
+       }
+      },
+      {
+       "#tag": "velocity",
+       "name": "left wheel hinge sensor",
+       "object_name": "wheel right hinge",
+       "domain": {
+        "min": -10,
+        "max": 10
+       },
+       "mapping": {
+        "min": -1,
+        "max": 1
+       }
+      },
+      {
+       "#tag": "velocity",
+       "name": "right wheel hinge sensor",
+       "object_name": "wheel right hinge",
+       "domain": {
+        "min": -10,
+        "max": 10
+       },
+       "mapping": {
+        "min": -1,
+        "max": 1
+       }
+      },
+      {
+       "#tag": "object_velocity",
+       "name": "main body velocity",
+       "object_name": "main body",
+       "coordinates": {
+        "x": true,
+        "y": true,
+        "z": true
+       }
+      },
+      {
+       "#tag": "object_angular_velocity",
+       "name": "main body angular velocity",
+       "object_name": "main body",
+       "coordinates": {
+        "x": true,
+        "y": true,
+        "z": true
+       }
+      }
+     ],
+     "controller": {
+      "module": "TCPIP",
+      "frequency": 10,
+      "parameter": {
+       "name": "port",
+       "value": 4500
+      }
+     }
+    }
+   }
+  ],
+  "traces": {
+   "trace": [
+    {
+     "target": "main body",
+     "length": 5,
+     "max": 300,
+     "time": 5,
+     "particles": false,
+     "init": {
+      "colour": "#ff0000",
+      "size": 0.01
+     },
+     "final": {
+      "colour": "#ff000000",
+      "size": 0.0
+     }
+    },
+    {
+     "target": "wheel right",
+     "length": 5,
+     "max": 200,
+     "time": 5,
+     "particles": false,
+     "init": {
+      "colour": "#00ff00",
+      "size": 0.01
+     },
+     "final": {
+      "colour": "#00ff0000",
+      "size": 0.0
+     }
+    },
+    {
+     "target": "wheel left",
+     "length": 5,
+     "max": 100,
+     "time": 5,
+     "particles": false,
+     "init": {
+      "colour": "#0000ff",
+      "size": 0.01
+     },
+     "final": {
+      "colour": "#0000ff00",
+      "size": 0.0
+     }
+    }
+   ]
+  },
+  "logging": {
+   "sensor": [
+    {
+     "target": "right 1",
+     "precision": 8,
+     "external": null
+    },
+    {
+     "target": "right 2",
+     "precision": 8,
+     "external": null
+    },
+    {
+     "target": "right 3",
+     "precision": 8,
+     "external": null
+    },
+    {
+     "target": "left 1",
+     "precision": 8,
+     "external": null
+    },
+    {
+     "target": "left 2",
+     "precision": 8,
+     "external": null
+    },
+    {
+     "target": "left 3",
+     "precision": 8,
+     "external": null
+    }
+   ]
+  }
+ }
+}

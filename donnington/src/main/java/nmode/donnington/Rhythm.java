@@ -6,21 +6,41 @@ package nmode.donnington;
  * the opposite. The period that fits best counts, so none is prescribed.
  */
 final class Rhythm {
-  /** The beginning, until the robot has found its pace, in steps. */
-  private static final int START = 100;
-  /** Periods, in steps. The longest needs to be seen at least twice. */
-  private static final int SHORTEST = 20;
-  private static final int LONGEST = 200;
+  /** The beginning, until the robot has found its pace, in seconds. */
+  private static final double START = 2;
+  /** Periods, in seconds. The longest needs to be seen at least twice. */
+  private static final double SHORTEST = 0.4;
+  private static final double LONGEST = 4;
 
-  private final double[] values = new double[LONGEST + 1];
-  private final double[] first = new double[LONGEST + 1];
-  private final double[] second = new double[LONGEST + 1];
-  private final double[] firstSquares = new double[LONGEST + 1];
-  private final double[] secondSquares = new double[LONGEST + 1];
-  private final double[] products = new double[LONGEST + 1];
-  private int start = START;
+  /** Periods in steps, both even. */
+  private final int shortest;
+  private final int longest;
+  private final double[] values;
+  private final double[] first;
+  private final double[] second;
+  private final double[] firstSquares;
+  private final double[] secondSquares;
+  private final double[] products;
+  private int start;
   private int count;
   private double origin;
+
+  Rhythm(double stepsPerSecond) {
+    // Below four steps, a period has no shape.
+    shortest = Math.max(4, even(SHORTEST * stepsPerSecond));
+    longest = Math.max(shortest, even(LONGEST * stepsPerSecond));
+    start = (int) Math.round(START * stepsPerSecond);
+    values = new double[longest + 1];
+    first = new double[longest + 1];
+    second = new double[longest + 1];
+    firstSquares = new double[longest + 1];
+    secondSquares = new double[longest + 1];
+    products = new double[longest + 1];
+  }
+
+  private static int even(double steps) {
+    return 2 * (int) Math.round(steps / 2);
+  }
 
   void add(double value) {
     if (start > 0) {
@@ -30,7 +50,7 @@ final class Rhythm {
     }
     double now = value - origin;
     values[count % values.length] = now;
-    for (int lag = SHORTEST / 2; lag <= LONGEST && lag <= count; lag++) {
+    for (int lag = shortest / 2; lag <= longest && lag <= count; lag++) {
       double then = values[(count - lag) % values.length];
       first[lag] += then;
       second[lag] += now;
@@ -44,7 +64,7 @@ final class Rhythm {
   /** From 0 to 1; 0 as long as there is too little to compare. */
   double evenness() {
     double best = 0;
-    for (int period = SHORTEST; period <= LONGEST && 2 * period <= count; period += 2) {
+    for (int period = shortest; period <= longest && 2 * period <= count; period += 2) {
       best = Math.max(best, (correlation(period) - correlation(period / 2)) / 2);
     }
     return best;

@@ -1,0 +1,1494 @@
+{
+ "yars": {
+  "version": "0.8.40",
+  "simulator": {
+   "frequency": 200,
+   "solver_iterations": 250
+  },
+  "screens": {
+   "screen": {
+    "capture": false,
+    "follow": true,
+    "name": "main",
+    "show": true,
+    "resolution_name": "720p",
+    "camera": {
+     "position": {
+      "x": 5.0,
+      "y": 5.0,
+      "z": 5.5
+     },
+     "lookAt": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 2.0
+     }
+    },
+    "osd": {
+     "time": {
+      "colour": "#FFFF00",
+      "font": "Time",
+      "size": 25
+     },
+     "robot": {
+      "colour": "#FFFF00",
+      "font": "Robot",
+      "size": 25
+     }
+    }
+   },
+   "sky_name": "YARS/CloudySky",
+   "cameras": {
+    "orbit": {
+     "speed": 0.0,
+     "lookAtZ": {
+      "d": 0.0,
+      "i": 0.0,
+      "p": 0.0
+     },
+     "fromX": {
+      "d": 0.0,
+      "i": 0.0,
+      "p": 0.7
+     },
+     "fromY": {
+      "d": 0.0,
+      "i": 0.0,
+      "p": 0.7
+     },
+     "fromZ": {
+      "d": 0.0,
+      "i": 0.0,
+      "p": 0.0
+     }
+    }
+   },
+   "followables": {
+    "followable_name": "main"
+   }
+  },
+  "environment": {
+   "name": "env",
+   "ground": {
+    "visualisation": {
+     "texture_name": "YARS/DryGround"
+    }
+   },
+   "box": []
+  },
+  "robots": [
+   {
+    "robot": {
+     "name": "hexapod",
+     "body": {
+      "selfCollide": false,
+      "ply": [
+       {
+        "convex": false,
+        "filename": "meshes/Main.ply",
+        "name": "main",
+        "pose_z": 0.5,
+        "visualisation": {
+         "mesh_name": "Main.mesh"
+        },
+        "physics": {
+         "mass_kg": 10.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Head.ply",
+        "name": "head",
+        "pose": {
+         "y": 0.825276,
+         "z": 0.553054
+        },
+        "visualisation": {
+         "mesh_name": "Head.mesh"
+        },
+        "physics": {
+         "mass_kg": 10.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Rear.ply",
+        "name": "rear",
+        "pose": {
+         "y": -1.389205,
+         "z": 0.618514
+        },
+        "visualisation": {
+         "mesh_name": "Rear.mesh"
+        },
+        "physics": {
+         "mass_kg": 20.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Femur_F_R.ply",
+        "name": "femur front right",
+        "pose": {
+         "x": 0.583046,
+         "y": 0.767045,
+         "z": 0.847976
+        },
+        "visualisation": {
+         "mesh_name": "Femur_F_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 2.0,
+         "friction_value": 0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tibia_F_R.ply",
+        "name": "tibia front right",
+        "pose": {
+         "x": 0.917606,
+         "y": 1.346437,
+         "z": 0.913042
+        },
+        "visualisation": {
+         "mesh_name": "Tibia_F_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.5,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tarsus_F_R.ply",
+        "name": "tarsus front right",
+        "pose": {
+         "x": 1.30757,
+         "y": 2.021959,
+         "z": 0.254967
+        },
+        "visualisation": {
+         "mesh_name": "Tarsus_F_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Femur_F_L.ply",
+        "name": "femur front left",
+        "pose": {
+         "x": -0.583046,
+         "y": 0.767045,
+         "z": 0.847976
+        },
+        "visualisation": {
+         "mesh_name": "Femur_F_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 2.0,
+         "friction_value": 0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tibia_F_L.ply",
+        "name": "tibia front left",
+        "pose": {
+         "x": -0.917606,
+         "y": 1.346437,
+         "z": 0.913042
+        },
+        "visualisation": {
+         "mesh_name": "Tibia_F_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.5,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tarsus_F_L.ply",
+        "name": "tarsus front left",
+        "pose": {
+         "x": -1.30757,
+         "y": 2.021959,
+         "z": 0.254967
+        },
+        "visualisation": {
+         "mesh_name": "Tarsus_F_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Femur_C_R.ply",
+        "name": "femur centre right",
+        "pose": {
+         "x": 0.700179,
+         "y": 0.0,
+         "z": 0.859246
+        },
+        "visualisation": {
+         "mesh_name": "Femur_C_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 2.0,
+         "friction_value": 0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tibia_C_R.ply",
+        "name": "tibia centre right",
+        "pose": {
+         "x": 1.080656,
+         "y": 0.0,
+         "z": 0.903537
+        },
+        "visualisation": {
+         "mesh_name": "Tibia_C_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.5,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tarsus_C_R.ply",
+        "name": "tarsus centre right",
+        "pose": {
+         "x": 1.613117,
+         "y": 0.0,
+         "z": 0.261126
+        },
+        "visualisation": {
+         "mesh_name": "Tarsus_C_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Femur_C_L.ply",
+        "name": "femur centre left",
+        "pose": {
+         "x": -0.700179,
+         "y": 0.0,
+         "z": 0.859246
+        },
+        "visualisation": {
+         "mesh_name": "Femur_C_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 2.0,
+         "friction_value": 0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tibia_C_L.ply",
+        "name": "tibia centre left",
+        "pose": {
+         "x": -1.080656,
+         "y": 0.0,
+         "z": 0.903537
+        },
+        "visualisation": {
+         "mesh_name": "Tibia_C_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.5,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tarsus_C_L.ply",
+        "name": "tarsus centre left",
+        "pose": {
+         "x": -1.613117,
+         "y": 0.0,
+         "z": 0.261126
+        },
+        "visualisation": {
+         "mesh_name": "Tarsus_C_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 1.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Femur_R_R.ply",
+        "name": "femur rear right",
+        "pose": {
+         "x": 0.690446,
+         "y": -0.953069,
+         "z": 0.892816
+        },
+        "visualisation": {
+         "mesh_name": "Femur_R_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 4.0,
+         "friction_value": 0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tibia_R_R.ply",
+        "name": "tibia rear right",
+        "pose": {
+         "x": 1.129061,
+         "y": -1.712857,
+         "z": 0.911182
+        },
+        "visualisation": {
+         "mesh_name": "Tibia_R_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 3.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tarsus_R_R.ply",
+        "name": "tarsus rear right",
+        "pose": {
+         "x": 1.645274,
+         "y": -2.606881,
+         "z": 0.250164
+        },
+        "visualisation": {
+         "mesh_name": "Tarsus_R_R.mesh"
+        },
+        "physics": {
+         "mass_kg": 2.4,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Femur_R_L.ply",
+        "name": "femur rear left",
+        "pose": {
+         "x": -0.690446,
+         "y": -0.953069,
+         "z": 0.892816
+        },
+        "visualisation": {
+         "mesh_name": "Femur_R_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 4.0,
+         "friction_value": 0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tibia_R_L.ply",
+        "name": "tibia rear left",
+        "pose": {
+         "x": -1.129061,
+         "y": -1.712857,
+         "z": 0.911182
+        },
+        "visualisation": {
+         "mesh_name": "Tibia_R_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 3.0,
+         "friction_value": 1.0
+        }
+       },
+       {
+        "convex": false,
+        "filename": "meshes/Tarsus_R_L.ply",
+        "name": "tarsus rear left",
+        "pose": {
+         "x": -1.645274,
+         "y": -2.606881,
+         "z": 0.250164
+        },
+        "visualisation": {
+         "mesh_name": "Tarsus_R_L.mesh"
+        },
+        "physics": {
+         "mass_kg": 2.4,
+         "friction_value": 1.0
+        }
+       }
+      ]
+     },
+     "pose_z": 0.7,
+     "actuators": [
+      {
+       "#tag": "fixed",
+       "name": "main - head",
+       "source_name": "main",
+       "destination_name": "head"
+      },
+      {
+       "#tag": "fixed",
+       "name": "main - rear",
+       "source_name": "main",
+       "destination_name": "rear"
+      },
+      {
+       "#tag": "generic",
+       "name": "front left Fe-Ma",
+       "spring": true,
+       "source_name": "main",
+       "destination_name": "femur front left",
+       "pose": {
+        "gamma": 30,
+        "x": -0.345967,
+        "y": 0.356388,
+        "z": -0.094383
+       },
+       "rotational": {
+        "x": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 20.0,
+          "min": -5.0
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        },
+        "z": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 35,
+          "min": -25
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "front left Fe-Ti",
+       "type": "angular",
+       "source_name": "femur front left",
+       "destination_name": "tibia front left",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": 30,
+        "x": -0.285346,
+        "y": 0.494232,
+        "z": 0.468772
+       },
+       "deflection": {
+        "max": 10.0,
+        "min": -15.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "front left Ti-Ta",
+       "type": "angular",
+       "source_name": "tibia front left",
+       "destination_name": "tarsus front left",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": 30,
+        "x": -0.069505,
+        "y": 0.120302,
+        "z": -0.476651
+       },
+       "deflection": {
+        "max": 5.0,
+        "min": -30.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "generic",
+       "name": "front right Fe-Ma",
+       "spring": true,
+       "source_name": "main",
+       "destination_name": "femur front right",
+       "pose": {
+        "gamma": -30,
+        "x": 0.345967,
+        "y": 0.356388,
+        "z": -0.094383
+       },
+       "rotational": {
+        "x": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 20.0,
+          "min": -5.0
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        },
+        "z": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 25,
+          "min": -35
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "front right Fe-Ti",
+       "type": "angular",
+       "source_name": "femur front right",
+       "destination_name": "tibia front right",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": -30,
+        "x": 0.285346,
+        "y": 0.494232,
+        "z": 0.468772
+       },
+       "deflection": {
+        "max": 10.0,
+        "min": -15.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "front right Ti-Ta",
+       "type": "angular",
+       "source_name": "tibia front right",
+       "destination_name": "tarsus front right",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": -30,
+        "x": 0.069505,
+        "y": 0.120302,
+        "z": -0.476651
+       },
+       "deflection": {
+        "max": 5.0,
+        "min": -30.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "generic",
+       "name": "centre left Fe-Ma",
+       "spring": true,
+       "source_name": "main",
+       "destination_name": "femur centre left",
+       "pose": {
+        "x": -0.373759,
+        "y": 0.0,
+        "z": -0.15891
+       },
+       "rotational": {
+        "y": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 45.0,
+          "min": -0.5
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        },
+        "z": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 45,
+          "min": -45
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "centre left Ti-Ta",
+       "type": "angular",
+       "source_name": "tibia centre left",
+       "destination_name": "tarsus centre left",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": 90,
+        "x": -0.008504,
+        "y": 0.0,
+        "z": -0.471905
+       },
+       "deflection": {
+        "max": 5.0,
+        "min": -30.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "centre left Fe-Ti",
+       "type": "angular",
+       "source_name": "femur centre left",
+       "destination_name": "tibia centre left",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": 90,
+        "x": -0.385284,
+        "y": 0.0,
+        "z": 0.464624
+       },
+       "deflection": {
+        "max": 45.0,
+        "min": -2.5
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "generic",
+       "name": "centre right Fe-Ma",
+       "spring": true,
+       "source_name": "main",
+       "destination_name": "femur centre right",
+       "pose": {
+        "x": 0.373759,
+        "y": 0.0,
+        "z": -0.15891
+       },
+       "rotational": {
+        "y": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 0.5,
+          "min": -45.0
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        },
+        "z": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 45,
+          "min": -45
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "centre right Ti-Ta",
+       "type": "angular",
+       "source_name": "tibia centre right",
+       "destination_name": "tarsus centre right",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": 90,
+        "x": 0.008504,
+        "y": 0.0,
+        "z": -0.471905
+       },
+       "deflection": {
+        "max": 30.0,
+        "min": -5.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "centre right Fe-Ti",
+       "type": "angular",
+       "source_name": "femur centre right",
+       "destination_name": "tibia centre right",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": -90,
+        "x": 0.385284,
+        "y": 0.0,
+        "z": 0.464624
+       },
+       "deflection": {
+        "max": 45.0,
+        "min": -2.5
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "generic",
+       "name": "rear left Fe-Ma",
+       "spring": true,
+       "source_name": "main",
+       "destination_name": "femur rear left",
+       "pose": {
+        "gamma": -120,
+        "x": -0.350748,
+        "y": -0.364688,
+        "z": -0.163432
+       },
+       "rotational": {
+        "y": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 5.0,
+          "min": -20.0
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        },
+        "z": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 30,
+          "min": -20
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "rear left Fe-Ti",
+       "type": "angular",
+       "source_name": "femur rear left",
+       "destination_name": "tibia rear left",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": -30,
+        "x": -0.354114,
+        "y": -0.613342,
+        "z": 0.42241
+       },
+       "deflection": {
+        "max": 27.5,
+        "min": -5.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "rear left Ti-Ta",
+       "type": "angular",
+       "source_name": "tibia rear left",
+       "destination_name": "tarsus rear left",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": -30,
+        "x": -0.10703,
+        "y": -0.185465,
+        "z": -0.465533
+       },
+       "deflection": {
+        "max": 20.0,
+        "min": -25.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "generic",
+       "name": "rear right Fe-Ma",
+       "spring": true,
+       "source_name": "main",
+       "destination_name": "femur rear right",
+       "pose": {
+        "gamma": 120,
+        "x": 0.350748,
+        "y": -0.364688,
+        "z": -0.163432
+       },
+       "rotational": {
+        "y": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 20.0,
+          "min": -5.0
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        },
+        "z": {
+         "mode": "active",
+         "type": "angular",
+         "force_max": 1500.0,
+         "velocity_max": 0.5,
+         "deflection": {
+          "max": 20,
+          "min": -30
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         },
+         "spring": {
+          "damping": 1.0,
+          "stiffness": 0.1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "rear right Fe-Ti",
+       "type": "angular",
+       "source_name": "femur rear right",
+       "destination_name": "tibia rear right",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": 30,
+        "x": 0.354114,
+        "y": -0.613342,
+        "z": 0.42241
+       },
+       "deflection": {
+        "max": 27.5,
+        "min": -5.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "hinge",
+       "mode": "active",
+       "name": "rear right Ti-Ta",
+       "type": "angular",
+       "source_name": "tibia rear right",
+       "destination_name": "tarsus rear right",
+       "force_max": 7.5,
+       "velocity_max": 0.5,
+       "pose": {
+        "gamma": 30,
+        "x": 0.10703,
+        "y": -0.185465,
+        "z": -0.465533
+       },
+       "deflection": {
+        "max": 20.0,
+        "min": -25.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      }
+     ],
+     "sensors": [
+      {
+       "#tag": "generic",
+       "name": "sensor front left Fe-Ma",
+       "object_name": "front left Fe-Ma",
+       "x": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 20.0,
+          "min": -5.0
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         }
+        }
+       },
+       "z": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 35,
+          "min": -25
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor front left Fe-Ti",
+       "object_name": "front left Fe-Ti",
+       "domain": {
+        "max": 10.0,
+        "min": -15.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor front left Ti-Ta",
+       "object_name": "front left Ti-Ta",
+       "domain": {
+        "max": 5.0,
+        "min": -30.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "contact binary front left tarsus",
+       "object_name": "tarsus front left"
+      },
+      {
+       "#tag": "generic",
+       "name": "sensor front right Fe-Ma",
+       "object_name": "front right Fe-Ma",
+       "x": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 20.0,
+          "min": -5.0
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         }
+        }
+       },
+       "z": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 25,
+          "min": -35
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor front right Fe-Ti",
+       "object_name": "front right Fe-Ti",
+       "domain": {
+        "max": 10.0,
+        "min": -15.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor front right Ti-Ta",
+       "object_name": "front right Ti-Ta",
+       "domain": {
+        "max": 5.0,
+        "min": -30.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "contact binary front right tarsus",
+       "object_name": "tarsus front right"
+      },
+      {
+       "#tag": "generic",
+       "name": "sensor centre left Fe-Ma",
+       "object_name": "centre left Fe-Ma",
+       "y": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 45.0,
+          "min": -0.5
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         }
+        }
+       },
+       "z": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 45,
+          "min": -45
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor centre left Fe-Ti",
+       "object_name": "centre left Fe-Ti",
+       "domain": {
+        "max": 45.0,
+        "min": -2.5
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor centre left Ti-Ta",
+       "object_name": "centre left Ti-Ta",
+       "domain": {
+        "max": 5.0,
+        "min": -30.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "contact binary centre left tarsus",
+       "object_name": "tarsus centre left"
+      },
+      {
+       "#tag": "generic",
+       "name": "sensor centre right Fe-Ma",
+       "object_name": "centre right Fe-Ma",
+       "y": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 0.5,
+          "min": -45.0
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         }
+        }
+       },
+       "z": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 45,
+          "min": -45
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor centre right Fe-Ti",
+       "object_name": "centre right Fe-Ti",
+       "domain": {
+        "max": 45.0,
+        "min": -2.5
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor centre right Ti-Ta",
+       "object_name": "centre right Ti-Ta",
+       "domain": {
+        "max": 30.0,
+        "min": -5.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "contact binary centre right tarsus",
+       "object_name": "tarsus centre right"
+      },
+      {
+       "#tag": "generic",
+       "name": "sensor rear left Fe-Ma",
+       "object_name": "rear left Fe-Ma",
+       "y": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 5.0,
+          "min": -20.0
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         }
+        }
+       },
+       "z": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 10,
+          "min": -20
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor rear left Fe-Ti",
+       "object_name": "rear left Fe-Ti",
+       "domain": {
+        "max": 27.5,
+        "min": -5.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor rear left Ti-Ta",
+       "object_name": "rear left Ti-Ta",
+       "domain": {
+        "max": 20.0,
+        "min": -25.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "contact binary rear left tarsus",
+       "object_name": "tarsus rear left"
+      },
+      {
+       "#tag": "generic",
+       "name": "sensor rear right Fe-Ma",
+       "object_name": "rear right Fe-Ma",
+       "y": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 20.0,
+          "min": -5.0
+         },
+         "mapping": {
+          "max": 1,
+          "min": -1
+         }
+        }
+       },
+       "z": {
+        "type": "angular",
+        "deflection": {
+         "domain": {
+          "max": 20,
+          "min": -30
+         },
+         "mapping": {
+          "max": -1,
+          "min": 1
+         }
+        }
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor rear right Fe-Ti",
+       "object_name": "rear right Fe-Ti",
+       "domain": {
+        "max": 27.5,
+        "min": -5.0
+       },
+       "mapping": {
+        "max": -1,
+        "min": 1
+       }
+      },
+      {
+       "#tag": "deflection",
+       "name": "sensor rear right Ti-Ta",
+       "object_name": "rear right Ti-Ta",
+       "domain": {
+        "max": 20.0,
+        "min": -25.0
+       },
+       "mapping": {
+        "max": 1,
+        "min": -1
+       }
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "contact binary rear right tarsus",
+       "object_name": "tarsus rear right"
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "head contact",
+       "object_name": "head"
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "main contact",
+       "object_name": "main"
+      },
+      {
+       "#tag": "binaryContact",
+       "name": "rear contact",
+       "object_name": "rear"
+      },
+      {
+       "#tag": "position",
+       "name": "xyz position main",
+       "object_name": "main",
+       "coordinates": {
+        "x": true,
+        "y": true,
+        "z": true
+       }
+      },
+      {
+       "#tag": "orientation",
+       "name": "xyz orientation main",
+       "object_name": "main",
+       "coordinates": {
+        "x": true,
+        "y": true,
+        "z": true
+       }
+      },
+      {
+       "#tag": "object_velocity",
+       "name": "velocity main",
+       "object_name": "main",
+       "coordinates": {
+        "x": true,
+        "y": true,
+        "z": true
+       }
+      }
+     ],
+     "controller": {
+      "frequency": 50,
+      "module": "TCPIP"
+     }
+    }
+   }
+  ],
+  "traces": {
+   "trace": {
+    "length": 5,
+    "max": 100,
+    "particles": false,
+    "target": "main",
+    "init": {
+     "colour": "#ff7a00",
+     "size": 0.08
+    },
+    "final": {
+     "colour": "#ff7a0000",
+     "size": 0.02
+    },
+    "offset": {
+     "local": true,
+     "z": 1.0
+    },
+    "billboard": false
+   }
+  }
+ }
+}

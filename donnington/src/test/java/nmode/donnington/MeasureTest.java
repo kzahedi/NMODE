@@ -20,7 +20,7 @@ class MeasureTest {
   /** The result after 1000 steps; at 0 is the start. */
   private static double result(Calculation c, IntToDoubleFunction... sensors) {
     Calculation.Collector collector = c.collector();
-    collector.start(at(0, sensors), SENSORS.subList(0, sensors.length));
+    collector.start(at(0, sensors), SENSORS.subList(0, sensors.length), RATE);
     for (int t = 1; t <= 1000; t++) {
       collector.add(at(t, sensors));
     }

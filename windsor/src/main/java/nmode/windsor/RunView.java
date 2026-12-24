@@ -8,6 +8,7 @@ import nmode.donnington.Spec;
 import nmode.donnington.Task;
 import nmode.donnington.Tasks;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import javafx.animation.AnimationTimer;
 import javafx.beans.property.BooleanProperty;
@@ -439,8 +440,12 @@ final class RunView extends BorderPane {
     var use = Ui.button("Use these settings", "plain", () -> {});
     use.setOnAction(e -> session.show(subject.in(subject.task(), taskForm.values())));
     use.disableProperty().bind(taskForm.problems().greaterThan(0).or(taskForm.changes().isEqualTo(0)));
+    var all = new ArrayList<>(Tasks.all());
+    if (!all.contains(subject.task())) {
+      all.add(subject.task());
+    }
     return new VBox(
-        14, Ui.choice(choice, t -> Words.label(t.name()), Tasks.all()), new FormView(taskForm.fields()), use);
+        14, Ui.choice(choice, t -> Words.label(t.name()), all), new FormView(taskForm.fields()), use);
   }
 
   /** Asks for a network file. */

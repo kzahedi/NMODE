@@ -1,0 +1,912 @@
+{
+  "yars": {
+    "version": "0.8.41",
+    "simulator": {
+      "frequency": 100,
+      "solver_iterations": 100
+    },
+    "screens": {
+      "screen": {
+        "name": "Dog",
+        "show": true,
+        "follow": true,
+        "resolution_name": "vga",
+        "camera": {
+          "position": {
+            "x": 5.0,
+            "y": -7.0,
+            "z": 3
+          },
+          "lookAt": {
+            "x": 0.0,
+            "y": 0.01,
+            "z": 0.0
+          }
+        },
+        "osd": {
+          "time": {
+            "font": "Time",
+            "size": 25,
+            "colour": "#FFFF00"
+          },
+          "robot": {
+            "font": "Robot",
+            "size": 25,
+            "colour": "#FFFF00"
+          }
+        }
+      },
+      "sky_name": "YARS/CloudySky",
+      "cameras": {
+        "orbit": {
+          "speed": 0.0,
+          "lookAtX": {
+            "p": 1.0,
+            "i": 0.0,
+            "d": 0.002
+          },
+          "lookAtY": {
+            "p": 1.0,
+            "i": 0.0,
+            "d": 0.002
+          },
+          "lookAtZ": {
+            "p": 1.0,
+            "i": 0.0,
+            "d": 0.0
+          },
+          "fromX": {
+            "p": 1.0,
+            "i": 0.0,
+            "d": 0.0002
+          },
+          "fromY": {
+            "p": 1.0,
+            "i": 0.0,
+            "d": 0.0002
+          },
+          "fromZ": {
+            "p": 0.0,
+            "i": 0.0,
+            "d": 0.0
+          }
+        }
+      },
+      "followables": {
+        "followable_name": "main body"
+      }
+    },
+    "environment": {
+      "ground": {
+        "fixed": true,
+        "fog": false,
+        "visualisation": {
+          "texture_name": "YARS/DryGroundSmall"
+        }
+      },
+      "box": [
+        {
+          "name": "obstacle 1",
+          "dimension": {
+            "height": 0.2,
+            "width": 60.0,
+            "depth": 0.5
+          },
+          "pose": {
+            "x": 0,
+            "y": -5,
+            "z": 0.1,
+            "alpha": 0,
+            "beta": 0,
+            "gamma": 0
+          },
+          "physics": {
+            "mass_kg": 0
+          }
+        },
+        {
+          "name": "obstacle 2",
+          "dimension": {
+            "height": 0.2,
+            "width": 60.0,
+            "depth": 0.5
+          },
+          "pose": {
+            "x": 0,
+            "y": -10,
+            "z": 0.1,
+            "alpha": 0,
+            "beta": 0,
+            "gamma": 0
+          },
+          "physics": {
+            "mass_kg": 0
+          }
+        },
+        {
+          "name": "obstacle 3",
+          "dimension": {
+            "height": 0.2,
+            "width": 60.0,
+            "depth": 0.5
+          },
+          "pose": {
+            "x": 0,
+            "y": -15,
+            "z": 0.1,
+            "alpha": 0,
+            "beta": 0,
+            "gamma": 0
+          },
+          "physics": {
+            "mass_kg": 0
+          }
+        },
+        {
+          "name": "obstacle 4",
+          "dimension": {
+            "height": 0.2,
+            "width": 60.0,
+            "depth": 0.5
+          },
+          "pose": {
+            "x": 0,
+            "y": -20,
+            "z": 0.1,
+            "alpha": 0,
+            "beta": 0,
+            "gamma": 0
+          },
+          "physics": {
+            "mass_kg": 0
+          }
+        },
+        {
+          "name": "obstacle 5",
+          "dimension": {
+            "height": 0.2,
+            "width": 60.0,
+            "depth": 0.5
+          },
+          "pose": {
+            "x": 0,
+            "y": -25,
+            "z": 0.1,
+            "alpha": 0,
+            "beta": 0,
+            "gamma": 0
+          },
+          "physics": {
+            "mass_kg": 0
+          }
+        }
+      ]
+    },
+    "robots": [
+      {
+        "robot": {
+          "name": "Dog",
+          "body": {
+            "ply": [
+              {
+                "name": "main body",
+                "filename": "meshes/main_body.ply",
+                "convex": false,
+                "pose": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "z": 1.995
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Main_Body.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "front left femur",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": 0.8498899,
+                  "y": -1.2,
+                  "z": 1.5133872,
+                  "alpha": 40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "front left tibia",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": 0.8498899,
+                  "y": -1.2,
+                  "z": 0.5946241,
+                  "alpha": -40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "front right femur",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": -0.8498899,
+                  "y": -1.2,
+                  "z": 1.5133872,
+                  "alpha": 40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "front right tibia",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": -0.8498899,
+                  "y": -1.2,
+                  "z": 0.5946241,
+                  "alpha": -40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "rear left femur",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": 0.7998898,
+                  "y": 1.0029756,
+                  "z": 1.5133872,
+                  "alpha": -40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "rear left tibia",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": 0.7998898,
+                  "y": 1.0029756,
+                  "z": 0.5946241,
+                  "alpha": 40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "rear right femur",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": -0.7998898,
+                  "y": 1.0029756,
+                  "z": 1.5133872,
+                  "alpha": -40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              },
+              {
+                "name": "rear right tibia",
+                "filename": "meshes/leg_segment.ply",
+                "convex": false,
+                "pose": {
+                  "x": -0.7998898,
+                  "y": 1.0029756,
+                  "z": 0.5946241,
+                  "alpha": 40
+                },
+                "visualisation": {
+                  "mesh": {
+                    "name": "Bone.mesh",
+                    "pose": {
+                      "x": 0.0,
+                      "y": 0.0,
+                      "z": 0.0
+                    }
+                  }
+                },
+                "physics": {
+                  "mass_kg": 0.5,
+                  "friction_value": 0.5
+                }
+              }
+            ]
+          },
+          "actuators": [
+            {
+              "#tag": "hinge",
+              "name": "front left femur hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "front left femur",
+              "destination_name": "main body",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -45,
+                "max": 90
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "hinge",
+              "name": "front left tibia hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "front left tibia",
+              "destination_name": "front left femur",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -45,
+                "max": 45
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "hinge",
+              "name": "front right femur hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "front right femur",
+              "destination_name": "main body",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -45,
+                "max": 90
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "hinge",
+              "name": "front right tibia hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "front right tibia",
+              "destination_name": "front right femur",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -45,
+                "max": 45
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "hinge",
+              "name": "rear left femur hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "rear left femur",
+              "destination_name": "main body",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -120,
+                "max": 45
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "hinge",
+              "name": "rear left tibia hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "rear left tibia",
+              "destination_name": "rear left femur",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -45,
+                "max": 45
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "hinge",
+              "name": "rear right femur hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "rear right femur",
+              "destination_name": "main body",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -120,
+                "max": 45
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "hinge",
+              "name": "rear right tibia hinge",
+              "type": "force",
+              "mode": "active",
+              "source_name": "rear right tibia",
+              "destination_name": "rear right femur",
+              "force_max": 5.0,
+              "velocity_max": 0.25,
+              "pose": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.5986471
+              },
+              "deflection": {
+                "min": -45,
+                "max": 45
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            }
+          ],
+          "sensors": [
+            {
+              "#tag": "deflection",
+              "name": "front left femur hinge sensor",
+              "object_name": "front left femur hinge",
+              "domain": {
+                "min": -45.0,
+                "max": 90.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "deflection",
+              "name": "front left tibia hinge sensor",
+              "object_name": "front left tibia hinge",
+              "domain": {
+                "min": -45.0,
+                "max": 45.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "binaryContact",
+              "name": "front left tibia contact sensor",
+              "object_name": "front left tibia",
+              "domain": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "deflection",
+              "name": "front right femur hinge sensor",
+              "object_name": "front right femur hinge",
+              "domain": {
+                "min": -45.0,
+                "max": 90.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "deflection",
+              "name": "front right tibia hinge sensor",
+              "object_name": "front right tibia hinge",
+              "domain": {
+                "min": -45.0,
+                "max": 45.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "binaryContact",
+              "name": "front right tibia contact sensor",
+              "object_name": "front right tibia",
+              "domain": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "deflection",
+              "name": "rear left femur hinge sensor",
+              "object_name": "rear left femur hinge",
+              "domain": {
+                "min": -120.0,
+                "max": 45.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "deflection",
+              "name": "rear left tibia hinge sensor",
+              "object_name": "rear left tibia hinge",
+              "domain": {
+                "min": -45.0,
+                "max": 45.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "binaryContact",
+              "name": "rear left tibia contact sensor",
+              "object_name": "rear left tibia",
+              "domain": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "deflection",
+              "name": "rear right femur hinge sensor",
+              "object_name": "rear right femur hinge",
+              "domain": {
+                "min": -120.0,
+                "max": 45.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "deflection",
+              "name": "rear right tibia hinge sensor",
+              "object_name": "rear right tibia hinge",
+              "domain": {
+                "min": -45.0,
+                "max": 45.0
+              },
+              "mapping": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "binaryContact",
+              "name": "rear right tibia contact sensor",
+              "object_name": "rear right tibia",
+              "domain": {
+                "min": -1,
+                "max": 1
+              }
+            },
+            {
+              "#tag": "proximity",
+              "name": "left proximity",
+              "object_name": "main body",
+              "pose": {
+                "x": 0.187443,
+                "y": -2.0,
+                "z": -0.05,
+                "beta": 120,
+                "gamma": -90,
+                "alpha": -10
+              },
+              "distance_meter": 2.5,
+              "mapping": {
+                "min": 1,
+                "max": -1
+              },
+              "openingAngles": {
+                "x": 15,
+                "y": 15
+              }
+            },
+            {
+              "#tag": "proximity",
+              "name": "right proximity",
+              "object_name": "main body",
+              "pose": {
+                "x": -0.187443,
+                "y": -2.0,
+                "z": -0.05,
+                "beta": 120,
+                "gamma": -90,
+                "alpha": 10
+              },
+              "distance_meter": 2.5,
+              "mapping": {
+                "min": 1,
+                "max": -1
+              },
+              "openingAngles": {
+                "x": 15,
+                "y": 15
+              }
+            },
+            {
+              "#tag": "orientation",
+              "name": "main body orientation",
+              "type": "rad",
+              "object_name": "main body",
+              "coordinates": {
+                "x": true,
+                "y": true,
+                "z": true
+              }
+            },
+            {
+              "#tag": "position",
+              "name": "main body position",
+              "object_name": "main body",
+              "coordinates": {
+                "x": true,
+                "y": true,
+                "z": true
+              }
+            },
+            {
+              "#tag": "binaryContact",
+              "name": "main body contact sensor",
+              "object_name": "main body",
+              "domain": {
+                "min": 0,
+                "max": 1
+              }
+            }
+          ],
+          "controller": {
+            "module": "TCPIP",
+            "frequency": 10
+          }
+        }
+      }
+    ],
+    "traces": {
+      "trace": [
+        {
+          "target": "main body",
+          "length": 5,
+          "max": 300,
+          "time": 5,
+          "particles": false,
+          "project": "xy",
+          "init": {
+            "colour": "#cf3931",
+            "size": 0.025
+          },
+          "final": {
+            "colour": "#cf393100",
+            "size": 0.0
+          },
+          "offset_z": 0.025
+        },
+        {
+          "target": "front left tibia",
+          "length": 5,
+          "max": 200,
+          "time": 5,
+          "particles": false,
+          "init": {
+            "colour": "#00b1ef",
+            "size": 0.025
+          },
+          "final": {
+            "colour": "#00b1ef00",
+            "size": 0.0
+          },
+          "offset_z": -0.5986471
+        },
+        {
+          "target": "front right tibia",
+          "length": 5,
+          "max": 200,
+          "time": 5,
+          "particles": false,
+          "init": {
+            "colour": "#00b1ef",
+            "size": 0.025
+          },
+          "final": {
+            "colour": "#00b1ef00",
+            "size": 0.0
+          },
+          "offset_z": -0.5986471
+        },
+        {
+          "target": "rear left tibia",
+          "length": 5,
+          "max": 200,
+          "time": 5,
+          "particles": false,
+          "init": {
+            "colour": "#75f7e4",
+            "size": 0.025
+          },
+          "final": {
+            "colour": "#75f7e400",
+            "size": 0.0
+          },
+          "offset_z": -0.5986471
+        },
+        {
+          "target": "rear right tibia",
+          "length": 5,
+          "max": 200,
+          "time": 5,
+          "particles": false,
+          "init": {
+            "colour": "#75f7e4",
+            "size": 0.025
+          },
+          "final": {
+            "colour": "#75f7e400",
+            "size": 0.0
+          },
+          "offset_z": -0.5986471
+        }
+      ]
+    }
+  }
+}

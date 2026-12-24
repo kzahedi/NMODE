@@ -1,0 +1,532 @@
+{
+ "yars": {
+  "version": "0.8.41",
+  "simulator": {
+   "frequency": 200,
+   "solver_iterations": 100
+  },
+  "screens": {
+   "screen": {
+    "name": "arm",
+    "show": true,
+    "follow": false,
+    "size": {
+     "width": 400,
+     "height": 300
+    },
+    "camera": {
+     "position": {
+      "x": 0,
+      "y": -4,
+      "z": 1.5
+     },
+     "lookAt": {
+      "x": 0,
+      "y": 0,
+      "z": 0.5
+     }
+    }
+   }
+  },
+  "environment": {
+   "ground": {
+    "fixed": true,
+    "fog": false,
+    "visualisation": {
+     "texture_name": "YARS/DryGroundSmall"
+    }
+   }
+  },
+  "robots": [
+   {
+    "name": "gripper arm",
+    "body": {
+     "box": [
+      {
+       "name": "base",
+       "visualise": true,
+       "dimension": {
+        "width": 0.2,
+        "depth": 0.2,
+        "height": 0.2
+       },
+       "pose": {
+        "x": 0,
+        "y": -0.15,
+        "z": 1
+       },
+       "visualisation": {
+        "texture_name": "YARS/Gray"
+       },
+       "physics": {
+        "mass_kg": 0,
+        "friction_value": 2.0
+       }
+      },
+      {
+       "name": "upper arm",
+       "visualise": true,
+       "dimension": {
+        "width": 0.1,
+        "depth": 0.46,
+        "height": 0.08
+       },
+       "pose": {
+        "x": 0,
+        "y": 0.3,
+        "z": 1
+       },
+       "visualisation": {
+        "texture_name": "YARS/Gray"
+       },
+       "physics": {
+        "mass_kg": 0.5,
+        "friction_value": 2.0
+       }
+      },
+      {
+       "name": "forearm",
+       "visualise": true,
+       "dimension": {
+        "width": 0.1,
+        "depth": 0.08,
+        "height": 0.42
+       },
+       "pose": {
+        "x": 0,
+        "y": 0.55,
+        "z": 0.74
+       },
+       "visualisation": {
+        "texture_name": "YARS/Gray"
+       },
+       "physics": {
+        "mass_kg": 0.4,
+        "friction_value": 2.0
+       }
+      },
+      {
+       "name": "hand",
+       "visualise": true,
+       "dimension": {
+        "width": 0.12,
+        "depth": 0.34,
+        "height": 0.08
+       },
+       "pose": {
+        "x": 0,
+        "y": 0.55,
+        "z": 0.47
+       },
+       "visualisation": {
+        "texture_name": "YARS/Gray"
+       },
+       "physics": {
+        "mass_kg": 0.3,
+        "friction_value": 2.0
+       }
+      },
+      {
+       "name": "finger near",
+       "visualise": true,
+       "dimension": {
+        "width": 0.12,
+        "depth": 0.04,
+        "height": 0.26
+       },
+       "pose": {
+        "x": 0,
+        "y": 0.41,
+        "z": 0.29
+       },
+       "visualisation": {
+        "texture_name": "YARS/Gray"
+       },
+       "physics": {
+        "mass_kg": 0.1,
+        "friction_value": 2.0
+       }
+      },
+      {
+       "name": "finger far",
+       "visualise": true,
+       "dimension": {
+        "width": 0.12,
+        "depth": 0.04,
+        "height": 0.26
+       },
+       "pose": {
+        "x": 0,
+        "y": 0.69,
+        "z": 0.29
+       },
+       "visualisation": {
+        "texture_name": "YARS/Gray"
+       },
+       "physics": {
+        "mass_kg": 0.1,
+        "friction_value": 2.0
+       }
+      },
+      {
+       "name": "cube",
+       "visualise": true,
+       "dimension": {
+        "width": 0.12,
+        "depth": 0.12,
+        "height": 0.2
+       },
+       "pose": {
+        "x": 0,
+        "y": 0.55,
+        "z": 0.1
+       },
+       "visualisation": {
+        "texture_name": "YARS/Gray"
+       },
+       "physics": {
+        "mass_kg": 0.05,
+        "friction_value": 2.0
+       }
+      }
+     ]
+    },
+    "actuators": [
+     {
+      "#tag": "hinge",
+      "name": "shoulder",
+      "type": "angular",
+      "mode": "active",
+      "source_name": "upper arm",
+      "destination_name": "base",
+      "force_max": 60,
+      "velocity_max": 1.0,
+      "pose": {
+       "x": 0,
+       "y": -0.3,
+       "z": 0
+      },
+      "deflection": {
+       "min": -60,
+       "max": 60
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      },
+      "regular": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "limit": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "orthogonal": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "pid": {
+       "p": 1.0,
+       "i": 0,
+       "d": 0,
+       "size": 1
+      }
+     },
+     {
+      "#tag": "hinge",
+      "name": "elbow",
+      "type": "angular",
+      "mode": "active",
+      "source_name": "forearm",
+      "destination_name": "upper arm",
+      "force_max": 60,
+      "velocity_max": 1.0,
+      "pose": {
+       "x": 0,
+       "y": 0,
+       "z": 0.26
+      },
+      "deflection": {
+       "min": -60,
+       "max": 60
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      },
+      "regular": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "limit": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "orthogonal": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "pid": {
+       "p": 1.0,
+       "i": 0,
+       "d": 0,
+       "size": 1
+      }
+     },
+     {
+      "#tag": "hinge",
+      "name": "wrist",
+      "type": "angular",
+      "mode": "active",
+      "source_name": "hand",
+      "destination_name": "forearm",
+      "force_max": 60,
+      "velocity_max": 1.0,
+      "pose": {
+       "x": 0,
+       "y": 0,
+       "z": 0.06
+      },
+      "deflection": {
+       "min": -45,
+       "max": 45
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      },
+      "regular": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "limit": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "orthogonal": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "pid": {
+       "p": 1.0,
+       "i": 0,
+       "d": 0,
+       "size": 1
+      }
+     },
+     {
+      "#tag": "hinge",
+      "name": "near finger",
+      "type": "angular",
+      "mode": "active",
+      "source_name": "finger near",
+      "destination_name": "hand",
+      "force_max": 20,
+      "velocity_max": 1.0,
+      "pose": {
+       "x": 0,
+       "y": 0,
+       "z": 0.14
+      },
+      "deflection": {
+       "min": -35,
+       "max": 35
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      },
+      "regular": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "limit": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "orthogonal": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "pid": {
+       "p": 1.0,
+       "i": 0,
+       "d": 0,
+       "size": 1
+      }
+     },
+     {
+      "#tag": "hinge",
+      "name": "far finger",
+      "type": "angular",
+      "mode": "active",
+      "source_name": "finger far",
+      "destination_name": "hand",
+      "force_max": 20,
+      "velocity_max": 1.0,
+      "pose": {
+       "x": 0,
+       "y": 0,
+       "z": 0.14
+      },
+      "deflection": {
+       "min": -35,
+       "max": 35
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      },
+      "regular": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "limit": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "orthogonal": {
+       "softness": 1.0,
+       "damping": 1.0,
+       "restitution": 0.7
+      },
+      "pid": {
+       "p": 1.0,
+       "i": 0,
+       "d": 0,
+       "size": 1
+      }
+     }
+    ],
+    "sensors": [
+     {
+      "#tag": "deflection",
+      "name": "shoulder sensor",
+      "object_name": "shoulder",
+      "domain": {
+       "min": -60,
+       "max": 60
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      }
+     },
+     {
+      "#tag": "deflection",
+      "name": "elbow sensor",
+      "object_name": "elbow",
+      "domain": {
+       "min": -60,
+       "max": 60
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      }
+     },
+     {
+      "#tag": "deflection",
+      "name": "wrist sensor",
+      "object_name": "wrist",
+      "domain": {
+       "min": -45,
+       "max": 45
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      }
+     },
+     {
+      "#tag": "deflection",
+      "name": "near finger sensor",
+      "object_name": "near finger",
+      "domain": {
+       "min": -35,
+       "max": 35
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      }
+     },
+     {
+      "#tag": "deflection",
+      "name": "far finger sensor",
+      "object_name": "far finger",
+      "domain": {
+       "min": -35,
+       "max": 35
+      },
+      "mapping": {
+       "min": -1,
+       "max": 1
+      }
+     },
+     {
+      "#tag": "binaryContact",
+      "name": "near finger contact",
+      "object_name": "finger near",
+      "domain": {
+       "min": 0,
+       "max": 1
+      }
+     },
+     {
+      "#tag": "binaryContact",
+      "name": "far finger contact",
+      "object_name": "finger far",
+      "domain": {
+       "min": 0,
+       "max": 1
+      }
+     },
+     {
+      "#tag": "position",
+      "name": "cube position",
+      "object_name": "cube",
+      "coordinates": {
+       "x": true,
+       "y": true,
+       "z": true
+      }
+     },
+     {
+      "#tag": "position",
+      "name": "hand position",
+      "object_name": "hand",
+      "coordinates": {
+       "x": true,
+       "y": true,
+       "z": true
+      }
+     }
+    ],
+    "controller": {
+     "module": "TCPIP",
+     "frequency": 20,
+     "parameter": {
+      "name": "port",
+      "value": 4500
+     }
+    }
+   }
+  ]
+ }
+}

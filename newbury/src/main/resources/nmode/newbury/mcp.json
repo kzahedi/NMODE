@@ -112,18 +112,67 @@
    }
   },
   {
+   "name": "experiments",
+   "description": "Lists the experiments of this user: Java files that say what counts as good for a robot, with their settings, and what is wrong with them if they cannot be compiled. A file can be changed with any editor; the next run takes the new version.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "new_experiment",
+   "description": "Writes a new experiment file to begin with, for a robot of YARS. The file lists all sensors and motors. Then write step and score in it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Letters and numbers, beginning with a capital letter, like Avoid"
+     },
+     "robot": {
+      "type": "string",
+      "description": "Full path of the YARS file"
+     },
+     "yars": {
+      "type": "string",
+      "description": "Full path of the program yars. Only needed the first time"
+     }
+    },
+    "required": [
+     "name",
+     "robot"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
    "name": "new_run",
    "description": "Makes a new run and starts it. Without a folder or name it becomes run-<n> in the folder for new runs.",
    "inputSchema": {
     "type": "object",
     "properties": {
+     "experiment": {
+      "type": "string",
+      "description": "An experiment from the list of experiments, the full path of its .java file, or a built-in task. Give one of experiment, config and like"
+     },
      "config": {
       "type": "string",
-      "description": "Full path of a file with settings like config.json. Either this or like"
+      "description": "Full path of a file with settings like config.json"
      },
      "like": {
       "type": "string",
-      "description": "Name of a run in the list whose present settings are taken. Either this or config"
+      "description": "Name of a run in the list whose present settings are taken"
      },
      "settings": {
       "type": "object",
@@ -181,13 +230,17 @@
    "inputSchema": {
     "type": "object",
     "properties": {
+     "experiment": {
+      "type": "string",
+      "description": "An experiment from the list of experiments, the full path of its .java file, or a built-in task. Give one of experiment, config and like"
+     },
      "config": {
       "type": "string",
-      "description": "Full path of a file with settings like config.json. Either this or like"
+      "description": "Full path of a file with settings like config.json"
      },
      "like": {
       "type": "string",
-      "description": "Name of a run in the list whose present settings are taken. Either this or config"
+      "description": "Name of a run in the list whose present settings are taken"
      },
      "settings": {
       "type": "object",

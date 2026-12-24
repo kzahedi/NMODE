@@ -6,9 +6,11 @@ import nmode.cholsey.LearningRules;
 import nmode.cholsey.SynapseMode;
 import nmode.cholsey.Transfer;
 import nmode.donnington.Parameter;
+import nmode.donnington.Experiments;
 import nmode.donnington.Task;
 import nmode.donnington.Tasks;
 import nmode.donnington.Values;
+import nmode.wallingford.EvolutionSettings;
 import nmode.wallingford.Mirror;
 import nmode.wallingford.ModulePlan;
 import nmode.wallingford.NetworkPlan;
@@ -35,6 +37,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
+import javafx.stage.FileChooser;
 
 /** Everything a new experiment needs, except for the settings of the evolution, which are beside it. */
 final class SetupView extends BorderPane {
@@ -65,7 +68,11 @@ final class SetupView extends BorderPane {
   private final Session session;
   private final Form evolution;
   private final Form run = new Form(RUN);
-  private final Map<String, Form> settings = new HashMap<>();
+  private final Map<Task, Form> settings = new HashMap<>();
+  private final FlowPane own = new FlowPane(8, 8);
+  /** The file of the chosen experiment, or null. */
+  private Path file;
+  private final TextField newName = Ui.field(140);
   private final ObjectProperty<Task> task = new SimpleObjectProperty<>(Tasks.all().getFirst());
   private final ObjectProperty<Transfer> transfer = new SimpleObjectProperty<>(Transfer.TANH);
   private final ObjectProperty<SynapseMode> synapses = new SimpleObjectProperty<>(SynapseMode.CONVENTIONAL);
@@ -92,7 +99,7 @@ final class SetupView extends BorderPane {
     picture = new PlanMap(theme, WIDTH, 150, true, null, null);
     picture.setMinHeight(150);
     for (Task each : Tasks.all()) {
-      settings.put(each.name(), new Form(each.parameters()));
+      settings.put(each, new Form(each.parameters()));
     }
     run.fill(run.values().with("threads", Integer.toString(session.threads)));
 
@@ -149,6 +156,7 @@ final class SetupView extends BorderPane {
             20, "page",
             new VBox(4, Ui.label("New experiment", "title"),
                 Ui.label("Evolves networks for a task. The parameters at the right can also be changed later.", "soft")),
+            experiments(),
             examples(),
             Ui.choice(task, t -> Words.label(t.name()), Tasks.all()),
             columns);
@@ -186,6 +194,10 @@ final class SetupView extends BorderPane {
     });
     showBuild.run();
     task.addListener((o, a, b) -> {
+      if (Tasks.all().contains(b)) {
+        file = null;
+      }
+      showExperiments();
       plan = null; // It belongs to the robot.
       mirror = null;
       showBuild.run();
@@ -196,10 +208,105 @@ final class SetupView extends BorderPane {
         (o, a, b) -> {
           if (b) {
             suggestFolder();
+            showExperiments();
           }
         });
     suggestFolder();
     say("");
+  }
+
+  private PlanEditor proposed(List<String> sensors, List<String> motors) {
+    List<String> parts = task.get().modules();
+    return parts.isEmpty()
+        ? PlanEditor.propose(sensors, motors, PlanEditor.Proposal.PAIRS)
+        : PlanEditor.propose(sensors, motors, parts);
+  }
+
+  // ---- Experiments in files of their own
+
+  private VBox experiments() {
+    newName.setPromptText("Name, like Avoid");
+    showExperiments();
+    return new VBox(
+        6, Ui.label("Your experiments", "dial-name"), own,
+        Ui.row(
+            8, newName, Ui.button("Begin with a robot", "plain", this::begin), Ui.button("Open a file", "plain", this::openFile)),
+        Ui.label(
+            "Each is one Java file in " + session.experiments.folder() + ". It says what counts as good; NMODE does the rest", "help"));
+  }
+
+  private void showExperiments() {
+    own.getChildren().clear();
+    for (Path each : session.experiments.files()) {
+      own.getChildren().add(Ui.button(Experiments.name(each), each.equals(file) || Experiments.name(each).equals(task.get().name()) ? "main" : "plain", () -> take(each)));
+    }
+    if (own.getChildren().isEmpty()) {
+      own.getChildren().add(Ui.label("None yet", "soft"));
+    }
+  }
+
+  /** Compiles the file if it has changed, and shows its settings. Values that someone has typed stay if they still exist. */
+  private void take(Path each) {
+    say("");
+    try {
+      Task next = Experiments.from(each);
+      boolean same = next == task.get();
+      Form before = task.get().name().equals(next.name()) ? settings.get(task.get()) : null;
+      file = each;
+      if (!same) {
+        // Its own standard values can have changed too.
+        Form form = new Form(next.parameters());
+        if (before != null) {
+          for (Form.Field old : before.fields()) {
+            Form.Field now = form.field(old.parameter.name());
+            if (now != null && old.changed.get()) {
+              now.text.set(old.text.get());
+            }
+          }
+        }
+        settings.put(next, form);
+        task.set(next);
+        if (before == null) {
+          evolution.type(EvolutionSettings.of(next, Map.of()));
+          build.set(next.modules().isEmpty() ? Build.WHOLE : Build.MODULES);
+        }
+      }
+      showExperiments();
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      say(Words.problem(e));
+    }
+  }
+
+  private void openFile() {
+    var chooser = new FileChooser();
+    chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Experiments", "*.java"));
+    File chosen = chooser.showOpenDialog(getScene().getWindow());
+    if (chosen != null) {
+      take(chosen.toPath());
+    }
+  }
+
+  private void begin() {
+    say("");
+    var chooser = new FileChooser();
+    chooser.setTitle("The YARS file of the robot");
+    chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Robots of YARS", "*.json", "*.xml"));
+    File robot = chooser.showOpenDialog(getScene().getWindow());
+    if (robot == null) {
+      return;
+    }
+    String name = newName.getText().strip();
+    String yars =
+        settings.values().stream().filter(f -> f.field("executable") != null).map(f -> f.field("executable").text.get().strip())
+            .filter(t -> !t.isEmpty()).findFirst().orElse("");
+    session.away(
+        () -> session.experiments.begin(name, robot.toPath(), yars),
+        made -> {
+          newName.clear();
+          take(made);
+          say("Now write what counts as good in " + made);
+        },
+        this::say);
   }
 
   private VBox examples() {
@@ -219,8 +326,9 @@ final class SetupView extends BorderPane {
   /** Types a configuration into all forms. The folder, the length and the threads stay. */
   void use(RunConfig config) {
     say("");
-    settings.get(config.task().name()).type(config.taskSettings());
-    task.set(Tasks.named(config.task().name()));
+    settings.computeIfAbsent(config.task(), t -> new Form(t.parameters())).type(config.taskSettings());
+    file = null;
+    task.set(config.task());
     transfer.set(config.network().transfer());
     synapses.set(config.network().synapseMode());
     rule.set(config.network().learningRule() == null ? NO_RULE : config.network().learningRule());
@@ -241,7 +349,7 @@ final class SetupView extends BorderPane {
   /** Starts the simulator for a moment, because only it knows the sensors and motors. */
   private void openPlan() {
     say("");
-    Form form = settings.get(task.get().name());
+    Form form = settings.get(task.get());
     Values values;
     try {
       values = form.values();
@@ -263,7 +371,12 @@ final class SetupView extends BorderPane {
           List<String> sensors = ModulePlan.names(robot.sensors());
           List<String> motors = ModulePlan.names(robot.motors());
           if (plan == null) {
-            plan = PlanEditor.propose(sensors, motors, PlanEditor.Proposal.PAIRS);
+            try {
+              plan = proposed(sensors, motors);
+            } catch (IllegalArgumentException e) {
+              failed(Words.problem(e));
+              return;
+            }
           } else {
             plan.adapt(sensors, motors);
           }
@@ -313,7 +426,7 @@ final class SetupView extends BorderPane {
   }
 
   private void showTask() {
-    Form form = settings.get(task.get().name());
+    Form form = settings.get(task.get());
     taskColumn.getChildren().setAll(
         Ui.label("Task", "heading"), Ui.label(task.get().description() + ".", "soft"), new FormView(form.fields()));
     start.disableProperty().unbind();
@@ -328,8 +441,18 @@ final class SetupView extends BorderPane {
   }
 
   private void start() {
+    if (file != null) {
+      take(file);
+      if (!problem.getText().isEmpty()) {
+        return;
+      }
+    }
     say("");
-    Form form = settings.get(task.get().name());
+    if (build.get() == Build.MODULES && plan == null) {
+      planAndStart();
+      return;
+    }
+    Form form = settings.get(task.get());
     try {
       Values values = run.values();
       if (folder.getText().isBlank()) {
@@ -345,6 +468,34 @@ final class SetupView extends BorderPane {
     } catch (IOException | RuntimeException e) {
       failed(Words.problem(e));
     }
+  }
+
+  /** The robot has to say what sensors and motors it has. */
+  private void planAndStart() {
+    Task chosen = task.get();
+    Values values;
+    try {
+      values = settings.get(chosen).values();
+    } catch (IllegalArgumentException e) {
+      failed(Words.problem(e));
+      return;
+    }
+    session.robot(
+        chosen, values,
+        robot -> {
+          if (chosen != task.get()) {
+            return;
+          }
+          try {
+            plan = proposed(ModulePlan.names(robot.sensors()), ModulePlan.names(robot.motors()));
+          } catch (IllegalArgumentException e) {
+            failed(Words.problem(e));
+            return;
+          }
+          showPlan();
+          start();
+        },
+        this::failed);
   }
 
   private NetworkPlan plan(String file) throws IOException {
@@ -369,7 +520,7 @@ final class SetupView extends BorderPane {
   }
 
   private void failed(String why) {
-    if (settings.get(task.get().name()).blame(why)) {
+    if (settings.get(task.get()).blame(why)) {
       say("A setting of the task is wrong. It is marked.");
     } else {
       say(why);

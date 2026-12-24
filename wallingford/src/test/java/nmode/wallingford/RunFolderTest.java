@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import nmode.cholsey.SynapseMode;
 import nmode.cholsey.Transfer;
+import nmode.donnington.Task;
 import nmode.donnington.Values;
 import nmode.reading.NetworkJson;
 import java.io.IOException;
@@ -149,6 +150,29 @@ class RunFolderTest {
     assertEquals(config.taskSettings(), read.taskSettings());
     assertEquals(config.network(), read.network());
     assertEquals(config.seed(), read.seed());
+  }
+
+  /** So that the run stays what it was when the file changes later. */
+  @Test
+  void anExperimentStaysWithItsRun() throws Exception {
+    Path file = temp.resolve("Wait.java");
+    String text = "class Wait extends Experiment { Wait() { robot(\"r.json\"); parameters(\"speed\", 2); evolution(\"keepBest\", 7); }\n"
+        + "  protected void step(double[] p) {}\n  protected double score(double[] p) { return p[0]; } }\n";
+    Files.writeString(file, text);
+    Task task = nmode.donnington.Experiments.from(file);
+    var config =
+        new RunConfig(
+            1, task, new Values(task.parameters(), Map.of("speed", "3")), NetworkPlan.STANDARD, EvolutionSettings.of(task, Map.of()));
+    String saved = RunFolder.configText(config);
+    Files.delete(file);
+    RunConfig read = RunFolder.readConfig(saved, "config.json", n -> { throw new IllegalStateException("not by its name"); });
+    assertEquals(text, read.task().source());
+    assertEquals(3, read.taskSettings().number("speed"));
+    assertEquals("7", read.evolution().text("keepBest"));
+    assertEquals(saved, RunFolder.configText(read));
+    String strange = saved.replace("return p[0];", "return p[0] + 1;");
+    var e = assertThrows(IOException.class, () -> RunFolder.readConfig(strange, "config.json", n -> null));
+    assertTrue(e.getMessage().contains("Wait.java, which was never used on this computer"), e.getMessage());
   }
 
   @Test
