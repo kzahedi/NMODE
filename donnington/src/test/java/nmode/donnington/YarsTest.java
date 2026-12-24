@@ -368,4 +368,18 @@ class YarsTest {
       assertEquals(3, used.size());
     }
   }
+
+  /** With measures of its own, a run shows only those: one value for each axis. */
+  @Test
+  void measuresReplaceTheAxesForWalking() throws Exception {
+    try (var yars = yars("", "steps", "3", "forward", "body position 1")) {
+      var all = new HashMap<String, String>();
+      all.put("measures", "Way = change (body position 1) 0..1");
+      var measured = Measured.around(yars, new Values(Measured.PARAMETERS, all));
+      measured.reset(1);
+      while (!measured.step(new double[] {1, 1}).finished()) {}
+      assertEquals(2, yars.traits().size());
+      assertEquals(1, measured.traits().size());
+    }
+  }
 }

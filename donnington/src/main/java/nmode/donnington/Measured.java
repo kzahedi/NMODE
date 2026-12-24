@@ -22,6 +22,7 @@ final class Measured implements Environment {
               .in(GROUP));
 
   private final Environment inner;
+  private final boolean both;
   private final List<Measure> measures;
   private final List<int[]> places = new ArrayList<>();
   private final List<List<Channel>> channels = new ArrayList<>();
@@ -33,6 +34,11 @@ final class Measured implements Environment {
 
   /** The simulator as it is if nothing is measured. Closes it if something is wrong. */
   static Environment around(Environment inner, Values values) {
+    return around(inner, values, false);
+  }
+
+  /** @param both whether the simulator describes the behaviour, too. Its own traits then come before those measured here. */
+  static Environment around(Environment inner, Values values, boolean both) {
     try {
       List<Measure> measures = Measure.parse(values.text("measures"));
       double[] weights = numbers("score", values.text("score"), measures);
@@ -42,15 +48,16 @@ final class Measured implements Environment {
           throw new IllegalArgumentException("factors must be from 0 to 1");
         }
       }
-      return measures.isEmpty() ? inner : new Measured(inner, measures, weights, factors);
+      return measures.isEmpty() ? inner : new Measured(inner, measures, weights, factors, both);
     } catch (IllegalArgumentException e) {
       inner.close();
       throw e;
     }
   }
 
-  private Measured(Environment inner, List<Measure> measures, double[] weights, double[] factors) {
+  private Measured(Environment inner, List<Measure> measures, double[] weights, double[] factors, boolean both) {
     this.inner = inner;
+    this.both = both;
     this.measures = measures;
     this.weights = weights;
     this.factors = factors;
@@ -169,7 +176,7 @@ final class Measured implements Environment {
 
   @Override
   public List<Double> traits() {
-    var traits = new ArrayList<Double>(inner.traits());
+    var traits = new ArrayList<Double>(both ? inner.traits() : List.of());
     for (int i = 0; i < collectors.size(); i++) {
       traits.add(measures.get(i).trait().share(result(i)));
     }

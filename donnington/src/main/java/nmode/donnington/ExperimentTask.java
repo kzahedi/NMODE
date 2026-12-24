@@ -175,7 +175,7 @@ final class ExperimentTask implements Task {
       throw e;
     }
     Home.rememberYars(values.text("executable"));
-    return Measured.around(environment, values);
+    return Measured.around(environment, values, true);
   }
 
   private static int steps(double seconds, double stepsPerSecond) {
