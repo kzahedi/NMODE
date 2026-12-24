@@ -115,6 +115,27 @@ class HistoryTest {
   }
 
   @Test
+  void familyTreeShowsBothParents() {
+    var history = new History();
+    history.add(List.of(new Entry(1, 0, -1, 0, 4, 4, 2, 1, 0), child(1, 1, 0, -1, 1, 1), child(1, 2, 0, -1, 1, 1)));
+    history.add(List.of(child(2, 1, 0, -1, 1, 1), child(2, 2, 0, -1, 1, 0), child(2, 3, 1, 2, 2, 1), child(2, 4, 2, -1, 2, 0)));
+    History.Family family = history.family(history.slices().getLast().everyone());
+    assertEquals(List.of(0L, 1L, 2L, 3L), family.everyone().stream().map(History.Relative::id).sorted().toList());
+    assertEquals(1, family.crossovers());
+    History.Relative both = family.everyone().stream().filter(r -> r.id() == 3).findFirst().orElseThrow();
+    assertEquals(1, family.everyone().get(both.parentRow()).id());
+    History.Relative second = family.everyone().get(both.mateRow());
+    assertEquals(2, second.id());
+    assertEquals(2, second.last(), "its line goes on to the child");
+    assertEquals(2, family.linesBefore(1));
+    assertEquals(1, family.linesBefore(10));
+  }
+
+  private static Entry child(int generation, long id, long parent, long mate, int born, int offspring) {
+    return new Entry(generation, id, parent, born, 1, 1, offspring, 1, 0, mate, 0, List.of());
+  }
+
+  @Test
   void generationsMustFollowEachOther() {
     History history = of(3, 2);
     assertThrows(IllegalArgumentException.class, () -> history.add(Lab.generation(5, 2)));

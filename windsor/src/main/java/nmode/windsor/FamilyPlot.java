@@ -9,8 +9,8 @@ import nmode.wallingford.RunFolder.Entry;
 
 /**
  * The family tree of those who have children in the next generation, back to the very first network. Everyone is a
- * horizontal line from birth on, which begins at the line of the parent. Brighter or darker, depending on the theme, is
- * fitter.
+ * horizontal line from birth on, which begins at the line of the parent. After a crossover, a dashed line comes from the
+ * second parent. Brighter or darker, depending on the theme, is fitter.
  */
 final class FamilyPlot extends Drawing {
   private static final double LEFT = 20;
@@ -108,13 +108,18 @@ final class FamilyPlot extends Drawing {
     for (int row = 0; row < all.size(); row++) {
       branch(g, row, theme.amount(high > low ? 0.25 + 0.75 * (all.get(row).fitness() - low) / (high - low) : 1), thick);
     }
+    for (int row = 0; row < all.size(); row++) {
+      second(g, row, c.soft(), 1);
+    }
     for (int row = rowOf(selected); row >= 0; row = all.get(row).parentRow()) {
       branch(g, row, c.select(), Math.max(2, thick));
+      second(g, row, c.select(), 1.5);
     }
     int living = (int) all.stream().filter(History.Relative::living).count();
     text(
         g, Words.count(living, "individual") + " with children, all from " + Words.count(family.linesBefore(10), "ancestor")
-            + " ten generations ago",
+            + " ten generations ago"
+            + (family.crossovers() == 0 ? "" : ". Dashed: " + Words.count(family.crossovers(), "crossover")),
         LEFT, 14, TextAlignment.LEFT, c.soft(), 13);
   }
 
@@ -127,6 +132,18 @@ final class FamilyPlot extends Drawing {
     if (r.living()) {
       g.setFill(color);
       g.fillOval(x(r.last()) - width - 1, y(row) - width - 1, 2 * width + 2, 2 * width + 2);
+    }
+  }
+
+  /** From the second parent to the birth of the child. */
+  private void second(GraphicsContext g, int row, javafx.scene.paint.Color color, double width) {
+    History.Relative r = family.everyone().get(row);
+    if (r.mateRow() >= 0) {
+      g.setLineDashes(3, 3);
+      line(g, x(r.born()), y(r.mateRow()), x(r.born()), y(row), color, width);
+      g.setLineDashes();
+      g.setFill(color);
+      g.fillOval(x(r.born()) - 2, y(r.mateRow()) - 2, 4, 4);
     }
   }
 
@@ -149,11 +166,14 @@ final class FamilyPlot extends Drawing {
     List<History.Relative> all = family.everyone();
     for (int row = rowOf(r.id()); row >= 0; row = all.get(row).parentRow()) {
       branch(g, row, theme.now().ink(), 2);
+      second(g, row, theme.now().ink(), 1.5);
     }
     tip(
         g, Math.clamp(mouseX, x(r.born()), x(r.last())), y(rowOf(r.id())), w, h, "Individual " + r.id(),
         "Fitness " + (Double.isFinite(r.fitness()) ? Words.number(r.fitness(), 2) : "unknown"),
         "Born in generation " + r.born(),
-        r.parentRow() < 0 ? "The very first network" : "Parent " + all.get(r.parentRow()).id());
+        r.parentRow() < 0 ? "The very first network"
+            : r.mateRow() < 0 ? "Parent " + all.get(r.parentRow()).id()
+                : "Crossover of " + all.get(r.parentRow()).id() + " and " + all.get(r.mateRow()).id());
   }
 }

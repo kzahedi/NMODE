@@ -164,6 +164,9 @@ final class Commands {
     ObjectNode one = JSON.createObjectNode();
     one.put("individual", e.id()).put("fitness", round(e.fitness())).put("averageFitness", round(average(scores)));
     one.put("generationsTested", scores.size()).put("born", e.born()).put("parent", e.parent());
+    if (e.mate() >= 0) {
+      one.put("secondParent", e.mate());
+    }
     one.put("hidden", e.hidden()).put("synapses", e.synapses());
     if (!traits.isEmpty() && e.traits().size() == traits.size()) {
       ObjectNode behaviour = one.putObject("behaviour");

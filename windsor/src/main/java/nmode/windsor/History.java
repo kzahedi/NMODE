@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * What the plots need of a run, in little memory however long the run gets. The best and the mean are kept for every
  * generation. The dots are kept for at most {@value #MAX_SLICES} generations: when there are more, every second one is
- * dropped, again and again. Of everyone who ever lived only the parent and the generation of birth are kept, so that
+ * dropped, again and again. Of everyone who ever lived only the parents and the generation of birth are kept, so that
  * ancestors can always be followed.
  *
  * <p>Safe for use by several threads: the evolution adds while the window draws.
@@ -70,6 +70,8 @@ final class History {
   private int generations;
 
   private int[] parents = new int[256];
+  /** The second parents, or -1. */
+  private int[] mates = none(256);
   private int[] born = new int[256];
   /** As of the last generation of each individual. */
   private float[] fitness = new float[256];
@@ -156,10 +158,14 @@ final class History {
     if (id >= parents.length) {
       int size = (int) Math.min(Integer.MAX_VALUE - 8, Math.max(id + 1L, parents.length * 3L / 2));
       parents = Arrays.copyOf(parents, size);
+      int[] more = none(size);
+      System.arraycopy(mates, 0, more, 0, mates.length);
+      mates = more;
       born = Arrays.copyOf(born, size);
       fitness = Arrays.copyOf(fitness, size);
     }
     parents[id] = (int) e.parent();
+    mates[id] = (int) e.mate();
     born[id] = e.born();
     fitness[id] = (float) e.fitness();
   }
@@ -257,10 +263,11 @@ final class History {
    *
    * @param last the generation up to which the line is drawn: now, or that of the last child
    * @param parentRow the place of the parent in the list, or -1
+   * @param mateRow the place of the second parent in the list, or -1
    */
-  record Relative(long id, int born, int last, double fitness, boolean living, int parentRow) {}
+  record Relative(long id, int born, int last, double fitness, boolean living, int parentRow, int mateRow) {}
 
-  /** @param everyone in an order in which no line crosses another one */
+  /** @param everyone in an order in which no line crosses another one, except those from second parents */
   record Family(List<Relative> everyone, int generations) {
     Family {
       everyone = List.copyOf(everyone);
@@ -269,37 +276,61 @@ final class History {
     /** From how many individuals the living ones come that were there so many generations ago. */
     int linesBefore(int ago) {
       var found = new HashSet<Integer>();
+      var seen = new HashSet<Integer>();
+      var waiting = new ArrayDeque<Integer>();
       for (int row = 0; row < everyone.size(); row++) {
         if (everyone.get(row).living()) {
-          int at = row;
-          while (everyone.get(at).born() > Math.max(0, generations - ago) && everyone.get(at).parentRow() >= 0) {
-            at = everyone.get(at).parentRow();
+          waiting.push(row);
+        }
+      }
+      while (!waiting.isEmpty()) {
+        int row = waiting.pop();
+        Relative r = everyone.get(row);
+        if (r.born() <= Math.max(0, generations - ago) || r.parentRow() < 0) {
+          found.add(row);
+        } else if (seen.add(row)) {
+          waiting.push(r.parentRow());
+          if (r.mateRow() >= 0) {
+            waiting.push(r.mateRow());
           }
-          found.add(at);
         }
       }
       return found.size();
     }
+
+    int crossovers() {
+      return (int) everyone.stream().filter(r -> r.mateRow() >= 0).count();
+    }
   }
 
-  /** The ancestors of those who have children in the next generation. */
+  /** The ancestors of those who have children in the next generation, through both parents. */
   synchronized Family family(List<Entry> now) {
     var living = new HashSet<Integer>();
     now.stream().filter(e -> e.offspring() > 0).forEach(e -> living.add(Math.toIntExact(e.id())));
     var children = new HashMap<Integer, List<Integer>>();
-    var known = new HashSet<Integer>();
+    var lastMating = new HashMap<Integer, Integer>();
+    var known = new HashSet<Integer>(living);
     var roots = new ArrayList<Integer>();
-    for (int id : living) {
-      for (int at = id; known.add(at); at = parents[at]) {
-        int parent = parents[at];
-        if (parent < 0 || parent >= parents.length) {
-          roots.add(at);
-          break;
+    var search = new ArrayDeque<Integer>(living);
+    while (!search.isEmpty()) {
+      int id = search.pop();
+      if (exists(parents[id])) {
+        children.computeIfAbsent(parents[id], p -> new ArrayList<>()).add(id);
+        if (known.add(parents[id])) {
+          search.push(parents[id]);
         }
-        children.computeIfAbsent(parent, p -> new ArrayList<>()).add(at);
+      } else {
+        roots.add(id);
+      }
+      if (exists(mates[id])) {
+        lastMating.merge(mates[id], born[id], Math::max);
+        if (known.add(mates[id])) {
+          search.push(mates[id]);
+        }
       }
     }
     var all = new ArrayList<Relative>();
+    var rows = new HashMap<Integer, Integer>();
     var waiting = new ArrayDeque<int[]>(); // Someone and the row of the parent.
     roots.forEach(root -> waiting.push(new int[] {root, -1}));
     while (!waiting.isEmpty()) {
@@ -308,12 +339,32 @@ final class History {
       List<Integer> own = children.getOrDefault(id, new ArrayList<>());
       // The youngest one comes off the stack first and is next to the parent. Then no line crosses another one.
       own.sort(Comparator.comparingInt((Integer i) -> born[i]).thenComparing(i -> i));
-      int last = living.contains(id) ? generations : own.isEmpty() ? born[id] : born[own.getLast()];
+      int last = Math.max(own.isEmpty() ? born[id] : born[own.getLast()], lastMating.getOrDefault(id, 0));
       int row = all.size();
-      all.add(new Relative(id, Math.max(0, born[id]), last, fitness[id], living.contains(id), next[1]));
+      rows.put(id, row);
+      all.add(
+          new Relative(
+              id, Math.max(0, born[id]), living.contains(id) ? generations : last, fitness[id], living.contains(id),
+              next[1], -1));
       own.forEach(child -> waiting.push(new int[] {child, row}));
     }
+    all.replaceAll(
+        r -> {
+          int mate = mates[(int) r.id()];
+          return exists(mate)
+              ? new Relative(r.id(), r.born(), r.last(), r.fitness(), r.living(), r.parentRow(), rows.get(mate)) : r;
+        });
     return new Family(all, generations);
+  }
+
+  private static int[] none(int size) {
+    var all = new int[size];
+    Arrays.fill(all, -1);
+    return all;
+  }
+
+  private boolean exists(int id) {
+    return id >= 0 && id < parents.length;
   }
 
   private static Entry find(Slice slice, long id) {
